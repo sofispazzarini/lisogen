@@ -32,16 +32,22 @@ from app.models import (
 from app.schemas.roles import LlegadaSalida, LoteSalida
 from app.services.comun import ahora, feriados, guardar_archivo, notificar, siguiente_codigo, url_archivo
 from app.services.logistica import hoy, orden_de
-from app.services.transiciones import transicionar
+from app.services.transiciones import (
+    cambiar_estado_lote,
+    cambiar_estado_muestra,
+    registrar_alta_lote,
+    transicionar,
+)
 
 
-async def _lote_en_formacion(session: AsyncSession) -> Lote:
+async def _lote_en_formacion(session: AsyncSession, actor: Usuario) -> Lote:
     lote = await session.scalar(select(Lote).where(Lote.estado == EstadoLote.EN_FORMACION).with_for_update())
     if lote is None:
         nuevo_id, codigo = await siguiente_codigo(session, "lote_id_seq", "LOTE")
         lote = Lote(id=nuevo_id, codigo=codigo)
         session.add(lote)
         await session.flush()
+        registrar_alta_lote(session, lote, actor)
     return lote
 
 
@@ -103,7 +109,9 @@ async def sellar(session: AsyncSession, ints: Integraciones, lote: Lote) -> None
         )
     ).id
     lote.sellado_at = ahora()
-    lote.estado = EstadoLote.EN_ESPERA_RETIRO
+    cambiar_estado_lote(
+        session, lote, EstadoLote.EN_ESPERA_RETIRO, None, "Lote sellado: el Ministerio autorizó el envío"
+    )
     await session.flush()
     for estudio in await session.scalars(
         select(Estudio).join(Muestra, Muestra.estudio_id == Estudio.id).where(Muestra.lote_id == lote.id)
@@ -157,7 +165,9 @@ async def confirmar_llegada(
         estudios[m.id] = estudio
         if not volumen_suficiente(m.volumen_ml):  # entra igual: sólo queda el aviso (SUPUESTO S42)
             volumen_bajo.append(estudio.codigo)
-        m.estado = EstadoMuestra.EN_LAB_CENTRAL
+        cambiar_estado_muestra(
+            session, m, EstadoMuestra.EN_LAB_CENTRAL, usuario, "Muestra entregada en el Laboratorio Central"
+        )
         await transicionar(
             session,
             estudio,
@@ -170,13 +180,16 @@ async def confirmar_llegada(
     sellados: list[str] = []
     abierto: Lote | None = None
     if para_lote:
-        actual = await _lote_en_formacion(session)
+        actual = await _lote_en_formacion(session, usuario)
         cantidad = int(await session.scalar(select(func.count()).where(Muestra.lote_id == actual.id)) or 0)
         por_id = {m.id: m for m in muestras}
         for grupo in armar_lotes(cantidad, actual.incluye_urgente, para_lote):
-            lote = actual if grupo.continua_actual else await _lote_en_formacion(session)
+            lote = actual if grupo.continua_actual else await _lote_en_formacion(session, usuario)
             for mid in grupo.muestras:
-                por_id[mid].lote_id, por_id[mid].estado = lote.id, EstadoMuestra.EN_LOTE
+                por_id[mid].lote_id = lote.id
+                cambiar_estado_muestra(
+                    session, por_id[mid], EstadoMuestra.EN_LOTE, usuario, f"Agregada al Lote {lote.codigo}"
+                )
             lote.incluye_urgente = lote.incluye_urgente or grupo.incluye_urgente
             await session.flush()
             if grupo.sellar:
@@ -263,11 +276,14 @@ async def registrar_retiro(session: AsyncSession, lote_id: int) -> None:
         return
     if lote.estado != EstadoLote.EN_ESPERA_RETIRO or lote.retiro_programado_at is None:
         raise Conflicto("RETIRO_NO_PROGRAMADO", "El Lote no tiene un retiro programado.")
-    lote.estado, lote.fedex_confirmado_at = EstadoLote.EN_VIAJE_COREA, ahora()
+    lote.fedex_confirmado_at = ahora()
+    cambiar_estado_lote(session, lote, EstadoLote.EN_VIAJE_COREA, None, "FedEx retiró el Lote")
     for m in await session.scalars(
         select(Muestra).where(Muestra.lote_id == lote.id, Muestra.estado == EstadoMuestra.EN_LOTE)
     ):
-        m.estado = EstadoMuestra.EN_VIAJE_COREA
+        cambiar_estado_muestra(
+            session, m, EstadoMuestra.EN_VIAJE_COREA, None, f"FedEx retiró el Lote {lote.codigo}"
+        )
         estudio = await session.get(Estudio, m.estudio_id)
         assert estudio is not None
         await transicionar(

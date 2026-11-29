@@ -42,6 +42,7 @@ from app.schemas.comun import (
     PresupuestoSalida,
     TurnoSalida,
 )
+from app.services import auditoria
 from app.services.comun import url_archivo
 
 Medico = aliased(Usuario)
@@ -236,4 +237,5 @@ async def detalle(session: AsyncSession, ints: Integraciones, estudio: Estudio) 
         )
         if muestra
         else None,
+        muestras=await auditoria.muestras_con_historial(session, estudio),
     )

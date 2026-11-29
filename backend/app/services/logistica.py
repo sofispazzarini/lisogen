@@ -30,7 +30,7 @@ from app.models import (
 from app.schemas.comun import CentroSalida
 from app.schemas.roles import DestinoSalida, MuestraSalida, OrdenDelDiaSalida, ParadaSalida, UbicacionMuestra
 from app.services.comun import ahora, feriados
-from app.services.transiciones import transicionar
+from app.services.transiciones import cambiar_estado_muestra, transicionar
 
 COREA: Final = (Decimal("37.566500"), Decimal("126.978000"))  # Seúl: secuenciación del exoma
 
@@ -235,7 +235,10 @@ async def recolectar(
     parada.estado, parada.recogido_at = EstadoParada.RECOGIDO, momento
     muestras = list(await session.scalars(_muestras_listas_en(parada.centro_id).with_for_update()))
     for m in muestras:
-        m.estado, m.parada_id, m.recolectada_at = EstadoMuestra.EN_CAMINO_LAB_CENTRAL, parada.id, momento
+        m.parada_id, m.recolectada_at = parada.id, momento
+        cambiar_estado_muestra(
+            session, m, EstadoMuestra.EN_CAMINO_LAB_CENTRAL, usuario, "Muestra recolectada"
+        )
         estudio = await session.get(Estudio, m.estudio_id)
         assert estudio is not None
         await transicionar(

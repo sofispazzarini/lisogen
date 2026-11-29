@@ -5,9 +5,10 @@ import { api, ok, type Esquemas } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import Estado from '@/components/Estado.vue'
 import FormFamiliares from '@/components/FormFamiliares.vue'
+import ListaEventos from '@/components/ListaEventos.vue'
 import TablaEstudios from '@/components/TablaEstudios.vue'
 import { usarAccion, usarCarga } from '@/utils/composables'
-import { etiquetaParentesco, fecha, titulo } from '@/utils/formato'
+import { etiquetaParentesco, fecha, fechaHora, titulo } from '@/utils/formato'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
@@ -18,6 +19,73 @@ const { datos: ficha, cargando, error, recargar } = usarCarga(() =>
   ok(api.GET('/medico/pacientes/{paciente_id}', { params: { path: { paciente_id: pid.value } } })),
 )
 const { datos: patologias } = usarCarga(() => ok(api.GET('/medico/patologias')))
+const { datos: obrasSociales } = usarCarga(() => ok(api.GET('/medico/obras-sociales')))
+
+// Modificar datos del Paciente: se envían sólo los campos que cambiaron (cada cambio queda en la auditoría)
+type Edicion = Esquemas['PacienteEdicion']
+const CAMPOS_EDITABLES = ['nombre', 'apellido', 'telefono', 'email_contacto', 'obra_social_id', 'nro_afiliado', 'resumen_historia_clinica'] as const
+const edicion = reactive({
+  abierta: false,
+  nombre: '',
+  apellido: '',
+  telefono: '',
+  email_contacto: '',
+  obra_social_id: null as number | null,
+  nro_afiliado: '',
+  resumen_historia_clinica: '',
+})
+const accionEdicion = usarAccion()
+
+function abrirEdicion(): void {
+  const f = ficha.value
+  if (!f) return
+  Object.assign(edicion, {
+    abierta: true,
+    nombre: f.nombre,
+    apellido: f.apellido,
+    telefono: f.telefono,
+    email_contacto: f.email_contacto,
+    obra_social_id: f.obra_social_id ?? null,
+    nro_afiliado: f.nro_afiliado ?? '',
+    resumen_historia_clinica: f.resumen_historia_clinica,
+  })
+}
+
+function cambiosDeEdicion(): Edicion {
+  const f = ficha.value
+  const body: Edicion = {}
+  if (!f) return body
+  const actual: Record<(typeof CAMPOS_EDITABLES)[number], string | number | null> = {
+    nombre: f.nombre,
+    apellido: f.apellido,
+    telefono: f.telefono,
+    email_contacto: f.email_contacto,
+    obra_social_id: f.obra_social_id ?? null,
+    nro_afiliado: f.nro_afiliado ?? '',
+    resumen_historia_clinica: f.resumen_historia_clinica,
+  }
+  for (const campo of CAMPOS_EDITABLES) {
+    const valor = typeof edicion[campo] === 'string' ? (edicion[campo] as string).trim() : edicion[campo]
+    if (valor !== actual[campo]) Object.assign(body, { [campo]: valor === '' && campo === 'nro_afiliado' ? null : valor })
+  }
+  return body
+}
+
+async function guardarEdicion(): Promise<void> {
+  const body = cambiosDeEdicion()
+  if (!Object.keys(body).length) {
+    edicion.abierta = false
+    return
+  }
+  const r = await accionEdicion.ejecutar(
+    () => ok(api.PATCH('/medico/pacientes/{paciente_id}', { params: { path: { paciente_id: pid.value } }, body })),
+    'Datos actualizados. El cambio quedó registrado en el historial.',
+  )
+  if (r) {
+    ficha.value = r
+    edicion.abierta = false
+  }
+}
 
 // E3: agregar familiares y regenerar el Familiograma
 const familiares = ref<Esquemas['FamiliarEntrada'][]>([])
@@ -90,14 +158,46 @@ async function solicitarReanalisis(): Promise<void> {
             <h1>{{ ficha.nombre }} {{ ficha.apellido }}</h1>
             <p>DNI {{ ficha.dni }} · {{ ficha.obra_social ?? 'Particular' }}<template v-if="ficha.nro_afiliado"> · Afiliado {{ ficha.nro_afiliado }}</template></p>
           </div>
-          <RouterLink :to="`/medico/estudios/nuevo?paciente=${ficha.id}`" class="boton boton--primario">Alta Estudio</RouterLink>
+          <div class="fila">
+            <button class="boton" type="button" @click="edicion.abierta ? (edicion.abierta = false) : abrirEdicion()">
+              {{ edicion.abierta ? 'Cancelar edición' : 'Modificar datos' }}
+            </button>
+            <RouterLink :to="`/medico/estudios/nuevo?paciente=${ficha.id}`" class="boton boton--primario">Alta Estudio</RouterLink>
+          </div>
         </div>
         <Alerta v-if="route.query.alta" tipo="exito">Paciente dado de alta. Le enviamos por mail sus credenciales de acceso.</Alerta>
+        <Alerta v-if="accionEdicion.exito.value" tipo="exito">{{ accionEdicion.exito.value }}</Alerta>
+
+        <form v-if="edicion.abierta" class="tarjeta formulario" @submit.prevent="guardarEdicion">
+          <h2>Modificar datos del Paciente</h2>
+          <p class="suave">El DNI y la fecha de nacimiento no se modifican. El mail de ingreso a LisoGen no cambia.</p>
+          <div class="grilla-2">
+            <label class="campo"><span>Nombre</span><input v-model="edicion.nombre" required maxlength="120" /></label>
+            <label class="campo"><span>Apellido</span><input v-model="edicion.apellido" required maxlength="120" /></label>
+            <label class="campo"><span>Teléfono</span><input v-model="edicion.telefono" required minlength="6" maxlength="30" inputmode="tel" /></label>
+            <label class="campo"><span>Mail de contacto</span><input v-model="edicion.email_contacto" type="email" required /></label>
+            <label class="campo">
+              <span>Obra Social</span>
+              <select v-model="edicion.obra_social_id">
+                <option :value="null">Particular</option>
+                <option v-for="o in obrasSociales ?? []" :key="o.id" :value="o.id">{{ o.nombre }}</option>
+              </select>
+            </label>
+            <label class="campo">
+              <span>N.º de afiliado</span>
+              <input v-model="edicion.nro_afiliado" :disabled="edicion.obra_social_id === null" maxlength="40" />
+            </label>
+          </div>
+          <label class="campo"><span>Resumen de historia clínica</span><textarea v-model="edicion.resumen_historia_clinica" rows="4" required maxlength="4000" /></label>
+          <Alerta v-if="accionEdicion.error.value" tipo="error">{{ accionEdicion.error.value }}</Alerta>
+          <button class="boton boton--primario" type="submit" :disabled="accionEdicion.enCurso.value">Guardar cambios</button>
+        </form>
 
         <div class="grilla-2">
           <div class="tarjeta">
             <h2>Datos</h2>
             <dl>
+              <div class="dato"><dt>Alta</dt><dd>{{ fechaHora(ficha.alta_at) }} · {{ ficha.alta_por }}</dd></div>
               <div class="dato">
                 <dt>Familia</dt>
                 <dd>
@@ -156,6 +256,14 @@ async function solicitarReanalisis(): Promise<void> {
         </div>
 
         <div class="tarjeta">
+          <div class="fila entre">
+            <h2>Historial de cambios del Paciente</h2>
+            <RouterLink :to="`/medico/auditoria?paciente_id=${ficha.id}`">Ver todo en Auditoría</RouterLink>
+          </div>
+          <ListaEventos :eventos="ficha.cambios" vacio="Todavía no hay cambios registrados." />
+        </div>
+
+        <div class="tarjeta">
           <h2>Historial de Estudios</h2>
           <TablaEstudios :estudios="ficha.estudios" :mostrar-paciente="false" :enlace="(e) => `/medico/estudios/${e.id}`" vacio="El Paciente todavía no tiene Estudios." />
         </div>
@@ -188,6 +296,7 @@ async function solicitarReanalisis(): Promise<void> {
 </template>
 
 <style scoped>
+.entre { justify-content: space-between; align-items: baseline; }
 .enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--color-primario); text-decoration: underline; cursor: pointer; }
 .familiograma { display: block; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--color-borde); border-radius: var(--radio-chico); }
 </style>

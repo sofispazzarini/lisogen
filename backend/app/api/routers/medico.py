@@ -21,6 +21,7 @@ from app.schemas.roles import (
     GenesSugeridos,
     HistorialFamilia,
     PacienteAlta,
+    PacienteEdicion,
     PacienteFicha,
     PacienteResumen,
     PatologiaSalida,
@@ -114,6 +115,19 @@ async def ficha_paciente(
 ) -> PacienteFicha:
     paciente = await pacientes.paciente_del_medico(session, medico, paciente_id)
     return await pacientes.ficha(session, ints, medico, paciente, ip_cliente(request))
+
+
+@router.patch(
+    "/pacientes/{paciente_id}", response_model=PacienteFicha, summary="Modificar datos del Paciente"
+)
+async def editar_paciente(
+    paciente_id: int, datos: PacienteEdicion, medico: Medico, session: Sesion, ints: Ints, request: Request
+) -> PacienteFicha:
+    """Sólo cambian los campos enviados. Cada cambio queda en la auditoría con el valor anterior y nuevo."""
+    paciente = await pacientes.paciente_del_medico(session, medico, paciente_id)
+    await pacientes.editar_paciente(session, medico, paciente, datos, ip_cliente(request))
+    await session.flush()
+    return await pacientes.ficha(session, ints, medico, paciente, None, registrar_consulta=False)
 
 
 @router.post("/pacientes/{paciente_id}/familiograma", response_model=Ok, summary="Cargar Familiograma (E3)")

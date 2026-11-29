@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,6 +64,45 @@ class HistorialItem(Esquema):
     motivo: str | None
     actor: str
     created_at: datetime
+
+
+EntidadAuditada = Literal["ESTUDIO", "MUESTRA", "LOTE", "PACIENTE"]
+
+
+class CampoCambiado(Esquema):
+    campo: str = Field(examples=["telefono"])
+    etiqueta: str = Field(examples=["Teléfono"])
+    antes: str | None
+    despues: str | None
+
+
+class EventoAuditoria(Esquema):
+    """Un cambio (o, para Gerente y Administrativo, una consulta) con quién y cuándo (DECISIONES D5)."""
+
+    clave: str = Field(description="Única en la lista: tabla de origen e id", examples=["muestra-12"])
+    fecha: datetime
+    entidad: EntidadAuditada
+    entidad_id: int
+    referencia: str = Field(examples=["EST-2026-000012", "Muestra 1 · EST-2026-000012", "LOTE-2026-000003"])
+    estudio_id: int | None = None
+    paciente_id: int | None = None
+    accion: str = Field(examples=["CAMBIO_ESTADO", "ALTA_PACIENTE", "EDITAR_PACIENTE", "VER_FICHA"])
+    descripcion: str = Field(examples=["Pagado → Turno Sacado"])
+    estado_anterior: str | None = None
+    estado_nuevo: str | None = None
+    cambios: list[CampoCambiado] = Field(default_factory=list)
+    motivo: str | None = None
+    usuario: str = Field(examples=["Sistema", "Ana López (Administrativo)"])
+    usuario_id: int | None = None
+    es_consulta: bool = Field(default=False, description="Lectura (VER_*), no un cambio")
+
+
+class MuestraHistorial(Esquema):
+    id: int
+    nro_extraccion: int
+    estado: EstadoMuestra
+    estado_etiqueta: str
+    historial: list[EventoAuditoria]
 
 
 class GenEstudio(Esquema):
@@ -133,6 +173,9 @@ class EstudioDetalle(EstudioResumen):
     rechazo_motivo: str | None
     reautorizacion_pendiente: bool
     muestra: MuestraEstudio | None = None
+    muestras: list[MuestraHistorial] = Field(
+        default_factory=list, description="Cada extracción con su historial de estados (más reciente primero)"
+    )
 
 
 class Aviso(Esquema):

@@ -1,13 +1,24 @@
-"""Único punto del sistema que cambia `estudio.estado` (ver models.estudio: el ORM lo hace cumplir)."""
+"""Único punto del sistema que cambia el estado de un Estudio, una Muestra o un Lote y escribe su
+historial (quién y cuándo). Para el Estudio el ORM lo hace cumplir (models.estudio); para Muestra y Lote,
+el test tests/unit/test_solo_transicionar.py."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.domain.enums import EstadoEstudio
+from app.domain.enums import EstadoEstudio, EstadoLote, EstadoMuestra
 from app.domain.errores import Conflicto
 from app.domain.estados import SISTEMA, Actor, estado_habilitante, mensaje_notificacion, validar_transicion
-from app.models import Estudio, EstudioEstadoHistorial, Paciente, Usuario
+from app.models import (
+    Estudio,
+    EstudioEstadoHistorial,
+    Lote,
+    LoteEstadoHistorial,
+    Muestra,
+    MuestraEstadoHistorial,
+    Paciente,
+    Usuario,
+)
 from app.models.estudio import permitir_cambio_de_estado
 from app.services.comun import ahora, notificar
 
@@ -82,3 +93,76 @@ async def volver_a_habilitante(
     destino = estado_habilitante(list(historial))
     await transicionar(session, estudio, destino, actor, motivo)
     return destino
+
+
+# --- Muestra y Lote (migración 0007) ----------------------------------------------------------
+
+
+def registrar_alta_muestra(
+    session: AsyncSession, muestra: Muestra, actor: Usuario | None, motivo: str
+) -> None:
+    """Primera fila del historial de la Muestra. Llamar después del flush que le asigna el id."""
+    session.add(
+        MuestraEstadoHistorial(
+            muestra_id=muestra.id,
+            estado_anterior=None,
+            estado_nuevo=muestra.estado,
+            usuario_id=actor.id if actor else None,
+            motivo=motivo,
+        )
+    )
+
+
+def cambiar_estado_muestra(
+    session: AsyncSession,
+    muestra: Muestra,
+    destino: EstadoMuestra,
+    actor: Usuario | None,
+    motivo: str | None = None,
+) -> None:
+    """Cambia el estado de la Muestra y lo registra. `actor=None` = proceso automático del sistema."""
+    origen = muestra.estado
+    if origen == destino:
+        return
+    muestra.estado = destino
+    session.add(
+        MuestraEstadoHistorial(
+            muestra_id=muestra.id,
+            estado_anterior=origen,
+            estado_nuevo=destino,
+            usuario_id=actor.id if actor else None,
+            motivo=motivo,
+        )
+    )
+
+
+def registrar_alta_lote(session: AsyncSession, lote: Lote, actor: Usuario | None) -> None:
+    """Primera fila del historial del Lote. Llamar después del flush que le asigna el id."""
+    session.add(
+        LoteEstadoHistorial(
+            lote_id=lote.id,
+            estado_anterior=None,
+            estado_nuevo=lote.estado,
+            usuario_id=actor.id if actor else None,
+            motivo="Lote abierto",
+        )
+    )
+
+
+def cambiar_estado_lote(
+    session: AsyncSession, lote: Lote, destino: EstadoLote, actor: Usuario | None, motivo: str | None = None
+) -> None:
+    """Cambia el estado del Lote y lo registra. `actor=None` = proceso automático del sistema."""
+    origen = lote.estado
+    if origen == destino:
+        return
+    lote.estado = destino
+    session.add(
+        LoteEstadoHistorial(
+            lote_id=lote.id,
+            estado_anterior=origen,
+            estado_nuevo=destino,
+            usuario_id=actor.id if actor else None,
+            motivo=motivo,
+        )
+    )

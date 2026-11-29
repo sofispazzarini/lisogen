@@ -39,6 +39,7 @@ Fuente: `docs/Escenarios.pdf` (E1–E33). Cada endpoint y cada vista se trazan a
 | E32 | Generar Cupón | Gerente | `cupones.generar` (módulo cupones; sin QR → código numérico) | `POST /gerente/cupones`, `GET /gerente/cupones` | `gerente/Cupones` |
 | E33 | Asignar Cupón a Médico | Gerente | `cupones.asignar_a_medico` | `POST /gerente/cupones/asignar`, `GET /gerente/medicos` | `gerente/Cupones` |
 | Nuevo | Historial de la familia | Médico | `pacientes.historial_familia` (+auditoría), `pacientes.vincular_familia`, número de familia en `pacientes.dar_de_alta_paciente` (S41) | `GET /medico/familias/{codigo}`, `PUT /medico/pacientes/{id}/familia`, campo `familia_codigo` en `POST /medico/pacientes` | `medico/HistorialFamilia`, `medico/FichaPaciente`, `medico/AltaPaciente` |
+| Nuevo | Auditoría e historial de cambios (D5) | Todos los roles | `auditoria.eventos`, `auditoria.cambios_del_paciente`, `auditoria.muestras_con_historial`, `transiciones.cambiar_estado_muestra` / `cambiar_estado_lote`, `pacientes.editar_paciente` | `GET /auditoria`, `PATCH /medico/pacientes/{id}`, `cambios`/`alta_at` en la ficha, `muestras` en el detalle del Estudio | `comun/Auditoria`, `medico/FichaPaciente`, detalle del Estudio (Médico, Paciente, Administrativo) |
 
 Transversales: `GET /avisos`, `POST /avisos/{id}/leido`, `POST /avisos/leidos` (bandeja de Avisos en cada layout, cualquier rol); `GET /{rol}/estudios` (tabla con badge de Estado y Urgente).
 

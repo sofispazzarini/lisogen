@@ -22,7 +22,7 @@ from app.domain.enums import (
     TipoResultado,
     TipoSospecha,
 )
-from app.schemas.comun import CentroSalida, Concepto, Esquema, EstudioResumen, GenEstudio
+from app.schemas.comun import CentroSalida, Concepto, Esquema, EstudioResumen, EventoAuditoria, GenEstudio
 
 SimboloGen = Annotated[
     str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9-]{2,15}$")
@@ -86,6 +86,19 @@ class PacienteAlta(Esquema):
     )
 
 
+class PacienteEdicion(Esquema):
+    """Datos que el Médico puede corregir después del alta. Sólo cambian los campos enviados; cada cambio
+    queda en la auditoría con el valor anterior y el nuevo. DNI y fecha de nacimiento no se editan."""
+
+    nombre: TextoCorto | None = None
+    apellido: TextoCorto | None = None
+    telefono: str | None = Field(default=None, min_length=6, max_length=30, pattern=r"^[0-9 +()-]+$")
+    email_contacto: EmailStr | None = None
+    obra_social_id: int | None = Field(default=None, description="null: el Paciente pasa a particular")
+    nro_afiliado: str | None = Field(default=None, max_length=40)
+    resumen_historia_clinica: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
 class FamiliogramaEntrada(Esquema):
     familiares: list[FamiliarEntrada] = Field(
         default_factory=list, description="Familiares nuevos. Vacío: regenera la imagen con los ya cargados."
@@ -147,6 +160,12 @@ class PacienteFicha(Esquema):
     )
     familiograma_advertencias: list[AdvertenciaSalida]
     estudios: list[EstudioResumen]
+    alta_at: datetime = Field(description="Fecha y hora del alta en LisoGen")
+    alta_por: str = Field(description="Médico que dio de alta al Paciente")
+    obra_social_id: int | None = None
+    cambios: list[EventoAuditoria] = Field(
+        default_factory=list, description="Alta y modificaciones del Paciente, más reciente primero"
+    )
 
 
 class VincularFamiliaEntrada(Esquema):

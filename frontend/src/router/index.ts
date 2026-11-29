@@ -54,6 +54,7 @@ export const routes: RouteRecordRaw[] = [
     { path: 'estudios/nuevo', name: 'medico-alta-estudio', component: v('medico/AltaEstudio') },
     { path: 'estudios/:id(\\d+)', name: 'medico-estudio', component: v('medico/DetalleEstudio'), props: true, meta: { titulo: 'Estudio' } },
     { path: 'cupones', name: 'medico-cupones', component: v('medico/MisCupones') },
+    { path: 'auditoria', name: 'medico-auditoria', component: v('comun/Auditoria') },
   ]),
 
   seccion('/paciente', 'PACIENTE', [
@@ -65,6 +66,7 @@ export const routes: RouteRecordRaw[] = [
     { path: 'estudios/:id(\\d+)/mi-turno', name: 'paciente-mi-turno', component: v('paciente/MiTurno'), props: true, meta: { titulo: 'Mi turno' } },
     { path: 'estudios/:id(\\d+)/resultado', name: 'paciente-resultado', component: v('paciente/Resultado'), props: true, meta: { titulo: 'Resultado' } },
     { path: 'chatbot', name: 'paciente-chatbot', component: v('paciente/Chatbot') },
+    { path: 'auditoria', name: 'paciente-auditoria', component: v('comun/Auditoria') },
   ]),
 
   seccion('/administrativo', 'ADMINISTRATIVO', [
@@ -77,23 +79,27 @@ export const routes: RouteRecordRaw[] = [
     { path: 'datos-crudos', name: 'admin-datos-crudos', component: v('administrativo/CargarDatosCrudos') },
     { path: 'reextracciones', name: 'admin-reextracciones', component: v('administrativo/NuevaExtraccion') },
     { path: 'finanzas', name: 'admin-finanzas', component: v('administrativo/RegistroFinanciero') },
+    { path: 'auditoria', name: 'admin-auditoria', component: v('comun/Auditoria') },
   ]),
 
   seccion('/transportista', 'TRANSPORTISTA', [
     { path: '', name: 'transportista', component: v('transportista/OrdenDelDia') },
     { path: 'paradas/:id(\\d+)', name: 'transportista-recolectar', component: v('transportista/Recolectar'), props: true, meta: { titulo: 'Recolectar' } },
     { path: 'llegada', name: 'transportista-llegada', component: v('transportista/ConfirmarLlegada') },
+    { path: 'auditoria', name: 'transportista-auditoria', component: v('comun/Auditoria') },
   ]),
 
   seccion('/bioinformatico', 'BIOINFORMATICO', [
     { path: '', name: 'bioinformatico', component: v('bioinformatico/Pendientes') },
     { path: 'mis-estudios', name: 'bio-mis-estudios', component: v('bioinformatico/MisEstudios') },
     { path: 'estudios/:id(\\d+)', name: 'bio-variantes', component: v('bioinformatico/CargarVariantes'), props: true, meta: { titulo: 'Cargar variantes' } },
+    { path: 'auditoria', name: 'bio-auditoria', component: v('comun/Auditoria') },
   ]),
 
   seccion('/gerente', 'GERENTE_MEDICO', [
     { path: '', name: 'gerente', component: v('gerente/Patologias') },
     { path: 'cupones', name: 'gerente-cupones', component: v('gerente/Cupones') },
+    { path: 'auditoria', name: 'gerente-auditoria', component: v('comun/Auditoria') },
   ]),
 
   { path: '/:pathMatch(.*)*', redirect: '/' },

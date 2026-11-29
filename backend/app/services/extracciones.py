@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.enums import EstadoEstudio, EstadoTurno
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.models import Estudio, Muestra, Turno
-from app.services.transiciones import transicionar
+from app.services.transiciones import registrar_alta_muestra, transicionar
 
 
 async def registrar_extraccion(session: AsyncSession, turno_id: int, volumen_ml: Decimal) -> Muestra:
@@ -32,6 +32,9 @@ async def registrar_extraccion(session: AsyncSession, turno_id: int, volumen_ml:
     )
     session.add(muestra)
     await session.flush()
+    registrar_alta_muestra(
+        session, muestra, None, f"Muestra tomada (extracción {muestra.nro_extraccion}, {volumen_ml} ml)"
+    )
     await transicionar(
         session,
         estudio,

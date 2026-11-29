@@ -40,10 +40,11 @@ from app.schemas.roles import (
     HistorialFamilia,
     MiembroFamilia,
     PacienteAlta,
+    PacienteEdicion,
     PacienteFicha,
     PacienteResumen,
 )
-from app.services import consultas
+from app.services import auditoria, consultas
 from app.services.comun import ahora, auditar, guardar_archivo, url_archivo
 
 logger = logging.getLogger(__name__)
@@ -143,8 +144,17 @@ async def dar_de_alta_paciente(
         paciente.familia_codigo = datos.familia_codigo
     session.add(paciente)
     await session.flush()
+    auditar(session, medico.id, "ALTA_PACIENTE", "paciente", paciente.id, None)
     if datos.familia_codigo:
-        auditar(session, medico.id, "VINCULAR_FAMILIA", "paciente", paciente.id, None)
+        auditar(
+            session,
+            medico.id,
+            "VINCULAR_FAMILIA",
+            "paciente",
+            paciente.id,
+            None,
+            {"texto": f"Familia {datos.familia_codigo} desde el alta"},
+        )
     session.add_all(PacienteSintoma(paciente_id=paciente.id, concept_id=c) for c in sintomas)
     session.add_all(
         DiagnosticoPresuntivo(
@@ -233,6 +243,7 @@ async def cargar_familiograma(
             "generalo de nuevo desde la ficha.",
         )
         paciente.familiograma_advertencias = [asdict(a) for a in (*arbol.advertencias, pendiente)]
+        _auditar_familiograma(session, medico, paciente, len(familiares), "la imagen quedó pendiente")
         return
     advertencias = [*arbol.advertencias, *imagen.advertencias]
     if advertencias:  # sólo los códigos: los mensajes describen a los familiares
@@ -250,6 +261,22 @@ async def cargar_familiograma(
     )
     paciente.familiograma_archivo_id = archivo.id
     paciente.familiograma_advertencias = [asdict(a) for a in advertencias]
+    _auditar_familiograma(session, medico, paciente, len(familiares), "imagen generada")
+
+
+def _auditar_familiograma(
+    session: AsyncSession, medico: Usuario, paciente: Paciente, nuevos: int, resultado: str
+) -> None:
+    familiares = f"{nuevos} familiar{'es' if nuevos != 1 else ''} nuevo{'s' if nuevos != 1 else ''}"
+    auditar(
+        session,
+        medico.id,
+        "CARGAR_FAMILIOGRAMA",
+        "paciente",
+        paciente.id,
+        None,
+        {"texto": f"{familiares}, {resultado}"},
+    )
 
 
 # Errores de la API que señalan a un familiar al que le falta su persona de referencia (por ejemplo, un tío
@@ -368,8 +395,77 @@ async def vincular_familia(
     if codigo == paciente.familia_codigo:
         return
     await _familia_existente(session, codigo)
+    anterior = paciente.familia_codigo
     paciente.familia_codigo = codigo
-    auditar(session, medico.id, "VINCULAR_FAMILIA", "paciente", paciente.id, ip)
+    auditar(
+        session,
+        medico.id,
+        "VINCULAR_FAMILIA",
+        "paciente",
+        paciente.id,
+        ip,
+        {"cambios": [{"campo": "familia_codigo", "antes": anterior, "despues": codigo}]},
+    )
+
+
+_CAMPOS_TEXTO: Final = ("nombre", "apellido", "telefono", "email_contacto", "resumen_historia_clinica")
+_OBLIGATORIOS: Final = frozenset(_CAMPOS_TEXTO)
+
+
+async def editar_paciente(
+    session: AsyncSession, medico: Usuario, paciente: Paciente, datos: PacienteEdicion, ip: str | None
+) -> None:
+    """Corrige datos del Paciente (sólo los campos enviados). Cada cambio queda en la auditoría con el valor
+    anterior y el nuevo. Nombre, apellido y teléfono se copian a su cuenta; el mail de ingreso no cambia."""
+    enviados = datos.model_fields_set
+    if any(getattr(datos, c) is None for c in enviados & _OBLIGATORIOS):
+        raise ErrorNegocio(
+            "DATO_OBLIGATORIO", "Nombre, apellido, teléfono, mail y resumen no pueden quedar vacíos."
+        )
+    nuevo_os = datos.obra_social_id if "obra_social_id" in enviados else paciente.obra_social_id
+    if nuevo_os is not None and await session.get(ObraSocial, nuevo_os) is None:
+        raise ErrorNegocio("OBRA_SOCIAL_INVALIDA", "La Obra Social no existe.")
+    nuevo_afiliado = datos.nro_afiliado if "nro_afiliado" in enviados else paciente.nro_afiliado
+    if nuevo_os is None:
+        nuevo_afiliado = None  # particular: sin número de afiliado
+    elif nuevo_afiliado == "":
+        nuevo_afiliado = None
+
+    async def _os(os_id: int | None) -> str | None:
+        return (
+            await session.scalar(select(ObraSocial.nombre).where(ObraSocial.id == os_id)) if os_id else None
+        )
+
+    cambios: list[dict[str, str | None]] = []
+    for campo in _CAMPOS_TEXTO:
+        if campo in enviados and getattr(datos, campo) != getattr(paciente, campo):
+            cambios.append(
+                {"campo": campo, "antes": getattr(paciente, campo), "despues": getattr(datos, campo)}
+            )
+            setattr(paciente, campo, getattr(datos, campo))
+    if nuevo_os != paciente.obra_social_id:
+        cambios.append(
+            {
+                "campo": "obra_social",
+                "antes": await _os(paciente.obra_social_id),
+                "despues": await _os(nuevo_os),
+            }
+        )
+        paciente.obra_social_id = nuevo_os
+    if nuevo_afiliado != paciente.nro_afiliado:
+        cambios.append({"campo": "nro_afiliado", "antes": paciente.nro_afiliado, "despues": nuevo_afiliado})
+        paciente.nro_afiliado = nuevo_afiliado
+    if not cambios:
+        return
+    if paciente.usuario_id is not None and {"nombre", "apellido", "telefono"} & {c["campo"] for c in cambios}:
+        cuenta = await session.get(Usuario, paciente.usuario_id)
+        if cuenta is not None:
+            cuenta.nombre, cuenta.apellido, cuenta.telefono = (
+                paciente.nombre,
+                paciente.apellido,
+                paciente.telefono,
+            )
+    auditar(session, medico.id, "EDITAR_PACIENTE", "paciente", paciente.id, ip, {"cambios": cambios})
 
 
 def _a_cargo(medico: Usuario) -> ColumnElement[bool]:
@@ -492,9 +588,16 @@ async def buscar_pacientes(session: AsyncSession, medico: Usuario, texto: str) -
 
 
 async def ficha(
-    session: AsyncSession, ints: Integraciones, usuario: Usuario, paciente: Paciente, ip: str | None
+    session: AsyncSession,
+    ints: Integraciones,
+    usuario: Usuario,
+    paciente: Paciente,
+    ip: str | None,
+    *,
+    registrar_consulta: bool = True,
 ) -> PacienteFicha:
-    auditar(session, usuario.id, "VER_FICHA", "paciente", paciente.id, ip)
+    if registrar_consulta:
+        auditar(session, usuario.id, "VER_FICHA", "paciente", paciente.id, ip)
     sintomas = await session.execute(
         select(SnomedConcepto)
         .join(PacienteSintoma, PacienteSintoma.concept_id == SnomedConcepto.concept_id)
@@ -556,4 +659,8 @@ async def ficha(
         estudios=await consultas.resumenes(
             session, Estudio.paciente_id == paciente.id, orden=[Estudio.created_at.desc(), Estudio.id.desc()]
         ),
+        alta_at=paciente.created_at,
+        alta_por=auditoria.actor(await session.get(Usuario, paciente.medico_alta_id)),
+        obra_social_id=paciente.obra_social_id,
+        cambios=await auditoria.cambios_del_paciente(session, paciente.id),
     )

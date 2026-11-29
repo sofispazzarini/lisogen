@@ -65,6 +65,32 @@ class Muestra(Base):
     lote_id: Mapped[int | None] = mapped_column(ForeignKey("lote.id"))
 
 
+class MuestraEstadoHistorial(Base):
+    """Un cambio de estado de la Muestra (migración 0007). Sólo lo escribe services/transiciones.py."""
+
+    __tablename__ = "muestra_estado_historial"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    muestra_id: Mapped[int] = mapped_column(ForeignKey("muestra.id", ondelete="CASCADE"))
+    estado_anterior: Mapped[EstadoMuestra | None] = mapped_column(pg_enum(EstadoMuestra, "estado_muestra"))
+    estado_nuevo: Mapped[EstadoMuestra] = mapped_column(pg_enum(EstadoMuestra, "estado_muestra"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))  # NULL = proceso automático
+    motivo: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LoteEstadoHistorial(Base):
+    """Un cambio de estado del Lote (migración 0007). Sólo lo escribe services/transiciones.py."""
+
+    __tablename__ = "lote_estado_historial"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lote.id", ondelete="CASCADE"))
+    estado_anterior: Mapped[EstadoLote | None] = mapped_column(pg_enum(EstadoLote, "estado_lote"))
+    estado_nuevo: Mapped[EstadoLote] = mapped_column(pg_enum(EstadoLote, "estado_lote"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
+    motivo: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class PosicionTransportista(Base):
     __tablename__ = "posicion_transportista"
     id: Mapped[int] = mapped_column(primary_key=True)

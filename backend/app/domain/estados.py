@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 from app.domain.enums import EstadoEstudio as E
+from app.domain.enums import EstadoLote, EstadoMuestra, TipoEstudio
 from app.domain.enums import RolUsuario as R
-from app.domain.enums import TipoEstudio
 from app.domain.errores import Conflicto, ErrorNegocio
 
 SISTEMA: Final = "SISTEMA"
@@ -127,6 +127,34 @@ _ETIQUETAS: Final[dict[E, str]] = {
 
 def etiqueta(estado: E) -> str:
     return _ETIQUETAS[estado]
+
+
+_ETIQUETAS_MUESTRA: Final[dict[EstadoMuestra, str]] = {
+    EstadoMuestra.LISTO_PARA_RETIRAR: "Lista para retirar",
+    EstadoMuestra.EN_CAMINO_LAB_CENTRAL: "En camino al Laboratorio Central",
+    EstadoMuestra.EN_LAB_CENTRAL: "En Laboratorio Central",
+    EstadoMuestra.EN_LOTE: "En Lote",
+    EstadoMuestra.EN_VIAJE_COREA: "En viaje a Corea",
+    EstadoMuestra.PROCESADA: "Procesada",
+    EstadoMuestra.DESNATURALIZADA: "Desnaturalizada",
+    EstadoMuestra.MALA_CALIDAD: "Mala calidad",
+    EstadoMuestra.VOLUMEN_INSUFICIENTE: "Volumen insuficiente",
+}
+
+_ETIQUETAS_LOTE: Final[dict[EstadoLote, str]] = {
+    EstadoLote.EN_FORMACION: "En formación",
+    EstadoLote.EN_ESPERA_RETIRO: "En espera de retiro",
+    EstadoLote.EN_VIAJE_COREA: "En viaje a Corea",
+    EstadoLote.RECIBIDO: "Recibido en Corea",
+}
+
+
+def etiqueta_muestra(estado: EstadoMuestra) -> str:
+    return _ETIQUETAS_MUESTRA[estado]
+
+
+def etiqueta_lote(estado: EstadoLote) -> str:
+    return _ETIQUETAS_LOTE[estado]
 
 
 _MENSAJES: Final[dict[E, str]] = {

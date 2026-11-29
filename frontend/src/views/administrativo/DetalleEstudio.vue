@@ -6,6 +6,7 @@ import BadgeEstado from '@/components/BadgeEstado.vue'
 import BadgeUrgente from '@/components/BadgeUrgente.vue'
 import Estado from '@/components/Estado.vue'
 import Historial from '@/components/Historial.vue'
+import HistorialMuestras from '@/components/HistorialMuestras.vue'
 import LineaPasos from '@/components/LineaPasos.vue'
 import Reextraccion from '@/components/Reextraccion.vue'
 import { usarCarga } from '@/utils/composables'
@@ -95,6 +96,10 @@ const accion = computed(() => {
           <div class="tarjeta">
             <h2>Historial</h2>
             <Historial :items="e.historial" />
+            <template v-if="e.muestras.length">
+              <h2 style="margin-top: 16px">Historial de la Muestra</h2>
+              <HistorialMuestras :muestras="e.muestras" />
+            </template>
           </div>
         </div>
       </template>
