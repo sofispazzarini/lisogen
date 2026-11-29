@@ -1,6 +1,7 @@
 """La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1), la
 0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
-(D2), la 0005 el id del retiro de FedEx (D3) y la 0006 el número de familia y la mala calidad (D4).
+(D2), la 0005 el id del retiro de FedEx (D3), la 0006 el número de familia y la mala calidad (D4) y la
+0007 el historial de Muestras y Lotes y el detalle de la auditoría (D5).
 Cada test sube a head y baja hasta su revisión, así no depende del orden en que corren."""
 
 import os
@@ -18,6 +19,8 @@ from tests.conftest import BACKEND, alembic_config, borrar_base, crear_base, url
 
 SCHEMA_SQL = BACKEND.parent / "schema.sql"
 SQL_0001 = BACKEND / "alembic" / "versions" / "sql" / "0001_initial.sql"
+# Tablas creadas por migraciones posteriores a schema.sql (que es el contrato de la 0001)
+TABLAS_POSTERIORES = {"muestra_estado_historial", "lote_estado_historial"}  # 0007
 
 
 def test_sql_de_la_migracion_es_copia_exacta_de_schema_sql() -> None:
@@ -174,7 +177,7 @@ def test_migracion_0006_familia_y_mala_calidad_ida_y_vuelta(bases: tuple[str, st
             "SELECT '30111222', 'A', 'B', '1990-01-01', '111111', 'a@test.com.ar', false, 'r', id "
             "FROM usuario"
         )
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0006_familia_y_mala_calidad"
     assert _scalar(mig, "SELECT familia_codigo FROM paciente") == "FAM-000001"
     with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # los nuevos reciben el siguiente número
@@ -195,6 +198,7 @@ def test_migracion_0006_familia_y_mala_calidad_ida_y_vuelta(bases: tuple[str, st
     assert _scalar(mig, "SELECT 'MALA_CALIDAD' = ANY(enum_range(NULL::estado_muestra)::text[])") is False
     command.upgrade(cfg, "head")
     with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("DELETE FROM auditoria_acceso")  # la 0007 registra el alta de los Pacientes existentes
         c.execute("DELETE FROM paciente")
         c.execute("DELETE FROM profesional_medico")
         c.execute("DELETE FROM usuario")
@@ -213,4 +217,42 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    assert set(Base.metadata.tables) == esperadas
+    assert set(Base.metadata.tables) == esperadas | TABLAS_POSTERIORES
+
+
+def test_migracion_0007_auditoria_ida_y_vuelta(bases: tuple[str, str]) -> None:
+    """Los datos previos reciben su estado actual y el alta de cada Paciente queda en la auditoría."""
+    _, mig = bases
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0006_familia_y_mala_calidad")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute(
+            "INSERT INTO usuario (email, password_hash, rol, nombre, apellido, telefono) "
+            "VALUES ('m7@test.com.ar', 'x', 'MEDICO_TRATANTE', 'M', 'T', '111111')"
+        )
+        c.execute("INSERT INTO profesional_medico (usuario_id, matricula) SELECT id, 'MP7' FROM usuario")
+        c.execute(
+            "INSERT INTO paciente (dni, nombre, apellido, fecha_nacimiento, telefono, email_contacto, "
+            "es_menor_al_alta, resumen_historia_clinica, medico_alta_id, created_at) "
+            "SELECT '30777222', 'A', 'B', '1990-01-01', '111111', 'a7@test.com.ar', false, 'r', id, "
+            "'2026-10-01 10:00-03' FROM usuario"
+        )
+        c.execute("INSERT INTO lote (codigo) VALUES ('LOTE-2026-000077')")
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0007_auditoria_historial"
+    assert _scalar(mig, "SELECT estado_nuevo::text FROM lote_estado_historial") == "EN_FORMACION"
+    alta = (
+        "SELECT count(*) FROM auditoria_acceso a JOIN paciente p ON p.id = a.entidad_id "
+        "WHERE a.accion = 'ALTA_PACIENTE' AND a.usuario_id = p.medico_alta_id AND a.created_at = p.created_at"
+    )
+    assert _scalar(mig, alta) == 1
+
+    command.downgrade(cfg, "0006_familia_y_mala_calidad")
+    assert _scalar(mig, "SELECT count(*) FROM pg_tables WHERE tablename LIKE '%_estado_historial'") == 1
+    assert _scalar(mig, "SELECT count(*) FROM auditoria_acceso") == 0
+    command.upgrade(cfg, "head")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        for tabla in ("auditoria_acceso", "lote_estado_historial", "lote", "paciente", "profesional_medico"):
+            c.execute(f"DELETE FROM {tabla}")
+        c.execute("DELETE FROM usuario")

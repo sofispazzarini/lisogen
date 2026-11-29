@@ -25,6 +25,7 @@ describe('navegación agrupada', () => {
       'Seguir muestra',
       'Datos crudos',
       'Lotes y FedEx',
+      'Auditoría',
     ])
   })
 

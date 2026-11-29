@@ -55,4 +55,6 @@ class AuditoriaAcceso(Base):
     entidad: Mapped[str]
     entidad_id: Mapped[int]
     ip: Mapped[str | None] = mapped_column(INET)
+    # Qué cambió (migración 0007): p. ej. {"cambios": [{"campo", "antes", "despues"}]}. NULL en lecturas.
+    detalle: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

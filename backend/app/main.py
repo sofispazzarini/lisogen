@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app.api.errores import registrar_manejadores
 from app.api.routers import (
     administrativo,
+    auditoria,
     auth,
     avisos,
     bioinformatico,
@@ -54,6 +55,7 @@ registrar_manejadores(app)
 for router in (
     auth.router,
     avisos.router,
+    auditoria.router,
     medico.router,
     paciente.router,
     administrativo.router,

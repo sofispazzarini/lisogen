@@ -251,6 +251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auditoría de cambios
+         * @description Más reciente primero.
+         */
+        get: operations["listar_auditoria_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/cambiar-password": {
         parameters: {
             query?: never;
@@ -851,7 +871,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Modificar datos del Paciente
+         * @description Sólo cambian los campos enviados. Cada cambio queda en la auditoría con el valor anterior y nuevo.
+         */
+        patch: operations["editar_paciente_medico_pacientes__paciente_id__patch"];
         trace?: never;
     };
     "/medico/pacientes/{paciente_id}/familia": {
@@ -1371,6 +1395,23 @@ export interface components {
             /** Password Nueva */
             password_nueva: string;
         };
+        /** CampoCambiado */
+        CampoCambiado: {
+            /** Antes */
+            antes: string | null;
+            /**
+             * Campo
+             * @example telefono
+             */
+            campo: string;
+            /** Despues */
+            despues: string | null;
+            /**
+             * Etiqueta
+             * @example Teléfono
+             */
+            etiqueta: string;
+        };
         /** CentroSalida */
         CentroSalida: {
             /** Direccion */
@@ -1598,6 +1639,11 @@ export interface components {
             inasistencias: number;
             medico_tratante: components["schemas"]["PersonaResumen"];
             muestra?: components["schemas"]["MuestraEstudio"] | null;
+            /**
+             * Muestras
+             * @description Cada extracción con su historial de estados (más reciente primero)
+             */
+            muestras?: components["schemas"]["MuestraHistorial"][];
             paciente: components["schemas"]["PersonaResumen"];
             /** Patologias */
             patologias: string[];
@@ -1655,6 +1701,76 @@ export interface components {
             urgente: boolean;
             /** Version */
             version: number;
+        };
+        /**
+         * EventoAuditoria
+         * @description Un cambio (o, para Gerente y Administrativo, una consulta) con quién y cuándo (DECISIONES D5).
+         */
+        EventoAuditoria: {
+            /**
+             * Accion
+             * @example CAMBIO_ESTADO
+             * @example ALTA_PACIENTE
+             * @example EDITAR_PACIENTE
+             * @example VER_FICHA
+             */
+            accion: string;
+            /** Cambios */
+            cambios?: components["schemas"]["CampoCambiado"][];
+            /**
+             * Clave
+             * @description Única en la lista: tabla de origen e id
+             * @example muestra-12
+             */
+            clave: string;
+            /**
+             * Descripcion
+             * @example Pagado → Turno Sacado
+             */
+            descripcion: string;
+            /**
+             * Entidad
+             * @enum {string}
+             */
+            entidad: "ESTUDIO" | "MUESTRA" | "LOTE" | "PACIENTE";
+            /** Entidad Id */
+            entidad_id: number;
+            /**
+             * Es Consulta
+             * @description Lectura (VER_*), no un cambio
+             * @default false
+             */
+            es_consulta: boolean;
+            /** Estado Anterior */
+            estado_anterior?: string | null;
+            /** Estado Nuevo */
+            estado_nuevo?: string | null;
+            /** Estudio Id */
+            estudio_id?: number | null;
+            /**
+             * Fecha
+             * Format: date-time
+             */
+            fecha: string;
+            /** Motivo */
+            motivo?: string | null;
+            /** Paciente Id */
+            paciente_id?: number | null;
+            /**
+             * Referencia
+             * @example EST-2026-000012
+             * @example Muestra 1 · EST-2026-000012
+             * @example LOTE-2026-000003
+             */
+            referencia: string;
+            /**
+             * Usuario
+             * @example Sistema
+             * @example Ana López (Administrativo)
+             */
+            usuario: string;
+            /** Usuario Id */
+            usuario_id?: number | null;
         };
         /** FamiliarEntrada */
         FamiliarEntrada: {
@@ -1884,6 +2000,18 @@ export interface components {
             /** Volumen Ml */
             volumen_ml: string;
         };
+        /** MuestraHistorial */
+        MuestraHistorial: {
+            estado: components["schemas"]["EstadoMuestra"];
+            /** Estado Etiqueta */
+            estado_etiqueta: string;
+            /** Historial */
+            historial: components["schemas"]["EventoAuditoria"][];
+            /** Id */
+            id: number;
+            /** Nro Extraccion */
+            nro_extraccion: number;
+        };
         /** MuestraSalida */
         MuestraSalida: {
             /** Centro */
@@ -1990,10 +2118,50 @@ export interface components {
             /** Telefono */
             telefono: string;
         };
+        /**
+         * PacienteEdicion
+         * @description Datos que el Médico puede corregir después del alta. Sólo cambian los campos enviados; cada cambio
+         *     queda en la auditoría con el valor anterior y el nuevo. DNI y fecha de nacimiento no se editan.
+         */
+        PacienteEdicion: {
+            /** Apellido */
+            apellido?: string | null;
+            /** Email Contacto */
+            email_contacto?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Nro Afiliado */
+            nro_afiliado?: string | null;
+            /**
+             * Obra Social Id
+             * @description null: el Paciente pasa a particular
+             */
+            obra_social_id?: number | null;
+            /** Resumen Historia Clinica */
+            resumen_historia_clinica?: string | null;
+            /** Telefono */
+            telefono?: string | null;
+        };
         /** PacienteFicha */
         PacienteFicha: {
+            /**
+             * Alta At
+             * Format: date-time
+             * @description Fecha y hora del alta en LisoGen
+             */
+            alta_at: string;
+            /**
+             * Alta Por
+             * @description Médico que dio de alta al Paciente
+             */
+            alta_por: string;
             /** Apellido */
             apellido: string;
+            /**
+             * Cambios
+             * @description Alta y modificaciones del Paciente, más reciente primero
+             */
+            cambios?: components["schemas"]["EventoAuditoria"][];
             /** Diagnosticos */
             diagnosticos: components["schemas"]["DiagnosticoSalida"][];
             /** Dni */
@@ -2030,6 +2198,8 @@ export interface components {
             nro_afiliado: string | null;
             /** Obra Social */
             obra_social: string | null;
+            /** Obra Social Id */
+            obra_social_id?: number | null;
             /** Resumen Historia Clinica */
             resumen_historia_clinica: string;
             /** Sintomas */
@@ -3251,6 +3421,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listar_auditoria_get: {
+        parameters: {
+            query?: {
+                /** @description Vacío: todas */
+                entidad?: ("ESTUDIO" | "MUESTRA" | "LOTE" | "PACIENTE")[] | null;
+                /** @description Día inicial (hora de Argentina) */
+                desde?: string | null;
+                /** @description Día final, incluido */
+                hasta?: string | null;
+                estudio_id?: number | null;
+                paciente_id?: number | null;
+                /** @description Suma las consultas (VER_*). Sólo Gerente Médico y Administrativo */
+                incluir_consultas?: boolean;
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventoAuditoria"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5369,6 +5589,68 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PacienteFicha"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editar_paciente_medico_pacientes__paciente_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PacienteEdicion"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

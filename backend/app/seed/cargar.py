@@ -27,6 +27,7 @@ from app.models import (
     Usuario,
 )
 from app.seed import datos
+from app.services.comun import auditar
 
 
 async def vaciar(session: AsyncSession) -> None:
@@ -120,6 +121,7 @@ async def _paciente_demo(session: AsyncSession, usuarios: dict[RolUsuario, Usuar
     )
     session.add(paciente)
     await session.flush()
+    auditar(session, medico.id, "ALTA_PACIENTE", "paciente", paciente.id, None)  # como dar_de_alta_paciente
     session.add_all(PacienteSintoma(paciente_id=paciente.id, concept_id=c) for c in d.sintomas)
     for nombre in d.patologias:
         patologia_id = await session.scalar(select(Patologia.id).where(Patologia.nombre == nombre))

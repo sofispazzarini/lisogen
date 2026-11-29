@@ -150,3 +150,33 @@ def test_etiquetas_y_mensajes_cubren_todos_los_estados() -> None:
         assert cuerpo
     _, cuerpo = mensaje_notificacion("EST-1", E.RECHAZADO, "Sin cobertura genética")
     assert "Motivo: Sin cobertura genética" in cuerpo
+
+
+def test_etiquetas_de_muestra_y_lote_cubren_todos_los_estados() -> None:
+    from app.domain.enums import EstadoLote, EstadoMuestra
+    from app.domain.estados import etiqueta_lote, etiqueta_muestra
+
+    assert all(etiqueta_muestra(e) for e in EstadoMuestra)
+    assert all(etiqueta_lote(e) for e in EstadoLote)
+
+
+def test_auditoria_ordena_por_id_numerico_dentro_de_la_misma_fecha() -> None:
+    from datetime import UTC, datetime
+
+    from app.schemas.comun import EventoAuditoria
+    from app.services.auditoria import _orden
+
+    def ev(clave: str) -> EventoAuditoria:
+        return EventoAuditoria(
+            clave=clave,
+            fecha=datetime(2026, 11, 27, tzinfo=UTC),
+            entidad="LOTE",
+            entidad_id=1,
+            referencia="LOTE-1",
+            accion="CAMBIO_ESTADO",
+            descripcion="x",
+            usuario="Sistema",
+        )
+
+    claves = [e.clave for e in sorted([ev("lote-9"), ev("lote-10"), ev("lote-2")], key=_orden, reverse=True)]
+    assert claves == ["lote-10", "lote-9", "lote-2"]

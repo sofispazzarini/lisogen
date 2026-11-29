@@ -3,7 +3,7 @@
 import hashlib
 import uuid
 from datetime import UTC, date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,11 +73,25 @@ async def url_archivo(session: AsyncSession, ints: Integraciones, archivo_id: in
 
 
 def auditar(
-    session: AsyncSession, usuario_id: int | None, accion: str, entidad: str, entidad_id: int, ip: str | None
+    session: AsyncSession,
+    usuario_id: int | None,
+    accion: str,
+    entidad: str,
+    entidad_id: int,
+    ip: str | None,
+    detalle: dict[str, Any] | None = None,
 ) -> None:
-    """Ley 25.326: cada lectura de Resultado o ficha clínica queda registrada."""
+    """Ley 25.326: cada lectura de Resultado o ficha clínica queda registrada. También los cambios de
+    datos (alta y edición del Paciente, Familiograma, familia), con `detalle` de qué cambió (D5)."""
     session.add(
-        AuditoriaAcceso(usuario_id=usuario_id, accion=accion, entidad=entidad, entidad_id=entidad_id, ip=ip)
+        AuditoriaAcceso(
+            usuario_id=usuario_id,
+            accion=accion,
+            entidad=entidad,
+            entidad_id=entidad_id,
+            ip=ip,
+            detalle=detalle,
+        )
     )
 
 

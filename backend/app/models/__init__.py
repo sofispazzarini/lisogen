@@ -12,7 +12,9 @@ from app.models.finanzas import (
 )
 from app.models.logistica import (
     Lote,
+    LoteEstadoHistorial,
     Muestra,
+    MuestraEstadoHistorial,
     OrdenDelDia,
     OrdenDelDiaParada,
     PosicionTransportista,
@@ -54,8 +56,10 @@ __all__ = [
     "Gen",
     "IntegracionLog",
     "Lote",
+    "LoteEstadoHistorial",
     "MovimientoFinanciero",
     "Muestra",
+    "MuestraEstadoHistorial",
     "Notificacion",
     "ObraSocial",
     "OrdenDelDia",

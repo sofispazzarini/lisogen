@@ -24,6 +24,15 @@ Regla de precedencia: **Escenarios + `schema.sql`** > Glosario LEL > prototipo. 
 - **Cambio:** `paciente.familia_codigo text NOT NULL` (`FAM-000001`…, con `CHECK`, índice y `DEFAULT` de la secuencia `familia_seq`); cada Paciente existente recibe un número propio. Se agrega `MALA_CALIDAD` a `estado_muestra` y a `motivo_reextraccion`. `VOLUMEN_INSUFICIENTE` queda en los enums para los registros anteriores.
 - Postgres no permite quitar valores de un enum: el `downgrade` recrea los tipos y pasa `MALA_CALIDAD` a `DESNATURALIZADA`.
 
+### D5 · Migración `0007_auditoria_historial`
+- **Problema:** nuevo requerimiento. Registrar las modificaciones con fecha, hora y quién las hizo: el historial de estados de la Muestra y del Estudio, los cambios del Paciente y su fecha de alta, con una vista de auditoría. El historial de estados sirve después para el tablero (cuánto tarda cada etapa).
+- **Cambio:** tablas `muestra_estado_historial` y `lote_estado_historial`, con la misma forma que `estudio_estado_historial` (estado anterior y nuevo, `usuario_id` NULL = proceso automático, motivo, `created_at`). Columna `auditoria_acceso.detalle jsonb` con qué cambió (`{"cambios": [{campo, antes, despues}]}`); las lecturas `VER_*` la dejan en NULL. No se agrega una tabla de auditoría nueva: `auditoria_acceso` ya registraba `VINCULAR_FAMILIA` además de las lecturas.
+- **Datos existentes:** cada Muestra y Lote recibe una fila con su estado actual (la fecha de los cambios anteriores no se guardaba) y cada Paciente su `ALTA_PACIENTE` con la fecha y el Médico de `paciente`. Con `make seed` el historial queda completo, porque el seed usa los servicios.
+- **Una sola puerta por entidad:** igual que `transicionar` para el Estudio, `cambiar_estado_muestra` y `cambiar_estado_lote` (en `services/transiciones.py`) son los únicos que cambian el estado y escriben el historial. `tests/unit/test_solo_transicionar.py` falla si otro archivo asigna `muestra.estado` o `lote.estado`.
+- **Quién ve qué en `GET /auditoria`:** Gerente Médico y Administrativo, todo (y las consultas `VER_*` si las piden). Médico Tratante, sus Estudios, sus Muestras y los Pacientes a su cargo. Paciente, sus Estudios, sus Muestras y sus datos. Bioinformático y Transportista, lo que hicieron ellos.
+- **Edición del Paciente** (`PATCH /medico/pacientes/{id}`, Médico a cargo): nombre, apellido, teléfono, mail de contacto, Obra Social, número de afiliado y resumen de historia clínica. No se editan el DNI (identifica al Paciente) ni la fecha de nacimiento (define si es menor y la urgencia de Pompe). Nombre, apellido y teléfono se copian a la cuenta del Paciente; el mail de ingreso no cambia.
+- **Tablero:** el tiempo en cada estado es la diferencia entre dos filas seguidas del mismo Estudio, Muestra o Lote. Los cambios hechos en un mismo request comparten la fecha (`now()` es la de la transacción), así que su duración es cero.
+
 ## 2. Contradicciones entre fuentes
 
 | # | LEL / prototipo | Escenarios / schema | Se adopta |

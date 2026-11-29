@@ -16,7 +16,12 @@ from app.integrations.registro import Integraciones
 from app.models import DatosCrudos, Estudio, Lote, Muestra, SolicitudReextraccion, Usuario
 from app.services.comun import ahora, guardar_archivo
 from app.services.estudios import notificar_bioinformaticos, obtener_estudio
-from app.services.transiciones import transicionar, volver_a_habilitante
+from app.services.transiciones import (
+    cambiar_estado_lote,
+    cambiar_estado_muestra,
+    transicionar,
+    volver_a_habilitante,
+)
 
 
 async def _muestra_en_corea(session: AsyncSession, estudio: Estudio) -> Muestra:
@@ -58,11 +63,20 @@ async def cargar_datos_crudos(
     session.add(
         DatosCrudos(estudio_id=estudio.id, muestra_id=muestra.id, archivo_id=archivo.id, cargado_por=admin.id)
     )
-    muestra.estado = EstadoMuestra.PROCESADA
+    cambiar_estado_muestra(
+        session, muestra, EstadoMuestra.PROCESADA, admin, "Datos crudos recibidos de Corea"
+    )
     if muestra.lote_id:
         lote = await session.get(Lote, muestra.lote_id)
         if lote is not None and lote.estado == EstadoLote.EN_VIAJE_COREA:
-            lote.estado, lote.recibido_at = EstadoLote.RECIBIDO, ahora()  # SUPUESTO S20
+            lote.recibido_at = ahora()  # SUPUESTO S20
+            cambiar_estado_lote(
+                session,
+                lote,
+                EstadoLote.RECIBIDO,
+                admin,
+                f"Corea recibió el Lote (datos de {estudio.codigo})",
+            )
     await transicionar(
         session, estudio, EstadoEstudio.EN_ANALISIS_BIOINFORMATICA, admin, "Datos crudos recibidos de Corea"
     )
@@ -97,7 +111,9 @@ async def solicitar_reextraccion(
     estado_muestra, texto = _MOTIVOS_REEXTRACCION[motivo]
     estudio = await obtener_estudio(session, estudio_id, para_actualizar=True)
     muestra = await _muestra_en_corea(session, estudio)
-    muestra.estado = estado_muestra
+    cambiar_estado_muestra(
+        session, muestra, estado_muestra, admin, f"{texto} Detalle: {detalle}" if detalle else texto
+    )
     session.add(
         SolicitudReextraccion(
             estudio_id=estudio.id,

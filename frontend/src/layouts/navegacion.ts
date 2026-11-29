@@ -31,6 +31,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       ],
     },
     { nombre: 'Beneficios', items: [{ texto: 'Mis Cupones', ruta: '/medico/cupones', escenarios: 'E5' }] },
+    { nombre: 'Control', items: [{ texto: 'Auditoría', ruta: '/medico/auditoria' }] },
   ],
   PACIENTE: [
     {
@@ -38,6 +39,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       items: [
         { texto: 'Mis Estudios', ruta: '/paciente', escenarios: 'E8–E13' },
         { texto: 'Chatbot', ruta: '/paciente/chatbot', escenarios: 'E14' },
+        { texto: 'Historial de cambios', ruta: '/paciente/auditoria' },
       ],
     },
   ],
@@ -60,6 +62,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       ],
     },
     { nombre: 'Envíos', items: [{ texto: 'Lotes y FedEx', ruta: '/administrativo/lotes', escenarios: 'E20' }] },
+    { nombre: 'Control', items: [{ texto: 'Auditoría', ruta: '/administrativo/auditoria' }] },
   ],
   TRANSPORTISTA: [
     {
@@ -69,6 +72,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
         { texto: 'Confirmar llegada', ruta: '/transportista/llegada', escenarios: 'E25' },
       ],
     },
+    { nombre: 'Control', items: [{ texto: 'Auditoría', ruta: '/transportista/auditoria' }] },
   ],
   BIOINFORMATICO: [
     {
@@ -78,10 +82,12 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
         { texto: 'Mis análisis', ruta: '/bioinformatico/mis-estudios', escenarios: 'E28' },
       ],
     },
+    { nombre: 'Control', items: [{ texto: 'Auditoría', ruta: '/bioinformatico/auditoria' }] },
   ],
   GERENTE_MEDICO: [
     { nombre: 'Catálogo', items: [{ texto: 'Patologías', ruta: '/gerente', escenarios: 'E30, E31' }] },
     { nombre: 'Beneficios', items: [{ texto: 'Cupones', ruta: '/gerente/cupones', escenarios: 'E32, E33' }] },
+    { nombre: 'Control', items: [{ texto: 'Auditoría', ruta: '/gerente/auditoria' }] },
   ],
 }
 

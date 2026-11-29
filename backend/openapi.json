@@ -237,6 +237,54 @@
         "title": "CambioPasswordEntrada",
         "type": "object"
       },
+      "CampoCambiado": {
+        "properties": {
+          "antes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antes"
+          },
+          "campo": {
+            "examples": [
+              "telefono"
+            ],
+            "title": "Campo",
+            "type": "string"
+          },
+          "despues": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Despues"
+          },
+          "etiqueta": {
+            "examples": [
+              "Teléfono"
+            ],
+            "title": "Etiqueta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campo",
+          "etiqueta",
+          "antes",
+          "despues"
+        ],
+        "title": "CampoCambiado",
+        "type": "object"
+      },
       "CentroSalida": {
         "properties": {
           "direccion": {
@@ -853,6 +901,14 @@
               }
             ]
           },
+          "muestras": {
+            "description": "Cada extracción con su historial de estados (más reciente primero)",
+            "items": {
+              "$ref": "#/components/schemas/MuestraHistorial"
+            },
+            "title": "Muestras",
+            "type": "array"
+          },
           "paciente": {
             "$ref": "#/components/schemas/PersonaResumen"
           },
@@ -1052,6 +1108,163 @@
           "version"
         ],
         "title": "EstudioResumen",
+        "type": "object"
+      },
+      "EventoAuditoria": {
+        "description": "Un cambio (o, para Gerente y Administrativo, una consulta) con quién y cuándo (DECISIONES D5).",
+        "properties": {
+          "accion": {
+            "examples": [
+              "CAMBIO_ESTADO",
+              "ALTA_PACIENTE",
+              "EDITAR_PACIENTE",
+              "VER_FICHA"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "cambios": {
+            "items": {
+              "$ref": "#/components/schemas/CampoCambiado"
+            },
+            "title": "Cambios",
+            "type": "array"
+          },
+          "clave": {
+            "description": "Única en la lista: tabla de origen e id",
+            "examples": [
+              "muestra-12"
+            ],
+            "title": "Clave",
+            "type": "string"
+          },
+          "descripcion": {
+            "examples": [
+              "Pagado → Turno Sacado"
+            ],
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "entidad": {
+            "enum": [
+              "ESTUDIO",
+              "MUESTRA",
+              "LOTE",
+              "PACIENTE"
+            ],
+            "title": "Entidad",
+            "type": "string"
+          },
+          "entidad_id": {
+            "title": "Entidad Id",
+            "type": "integer"
+          },
+          "es_consulta": {
+            "default": false,
+            "description": "Lectura (VER_*), no un cambio",
+            "title": "Es Consulta",
+            "type": "boolean"
+          },
+          "estado_anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Anterior"
+          },
+          "estado_nuevo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Nuevo"
+          },
+          "estudio_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estudio Id"
+          },
+          "fecha": {
+            "format": "date-time",
+            "title": "Fecha",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "paciente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paciente Id"
+          },
+          "referencia": {
+            "examples": [
+              "EST-2026-000012",
+              "Muestra 1 · EST-2026-000012",
+              "LOTE-2026-000003"
+            ],
+            "title": "Referencia",
+            "type": "string"
+          },
+          "usuario": {
+            "examples": [
+              "Sistema",
+              "Ana López (Administrativo)"
+            ],
+            "title": "Usuario",
+            "type": "string"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          }
+        },
+        "required": [
+          "clave",
+          "fecha",
+          "entidad",
+          "entidad_id",
+          "referencia",
+          "accion",
+          "descripcion",
+          "usuario"
+        ],
+        "title": "EventoAuditoria",
         "type": "object"
       },
       "FamiliarEntrada": {
@@ -1769,6 +1982,41 @@
         "title": "MuestraEstudio",
         "type": "object"
       },
+      "MuestraHistorial": {
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoMuestra"
+          },
+          "estado_etiqueta": {
+            "title": "Estado Etiqueta",
+            "type": "string"
+          },
+          "historial": {
+            "items": {
+              "$ref": "#/components/schemas/EventoAuditoria"
+            },
+            "title": "Historial",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nro_extraccion": {
+            "title": "Nro Extraccion",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "nro_extraccion",
+          "estado",
+          "estado_etiqueta",
+          "historial"
+        ],
+        "title": "MuestraHistorial",
+        "type": "object"
+      },
       "MuestraSalida": {
         "properties": {
           "centro": {
@@ -2040,11 +2288,126 @@
         "title": "PacienteAlta",
         "type": "object"
       },
+      "PacienteEdicion": {
+        "description": "Datos que el Médico puede corregir después del alta. Sólo cambian los campos enviados; cada cambio\nqueda en la auditoría con el valor anterior y el nuevo. DNI y fecha de nacimiento no se editan.",
+        "properties": {
+          "apellido": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apellido"
+          },
+          "email_contacto": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Contacto"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "nro_afiliado": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nro Afiliado"
+          },
+          "obra_social_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: el Paciente pasa a particular",
+            "title": "Obra Social Id"
+          },
+          "resumen_historia_clinica": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Historia Clinica"
+          },
+          "telefono": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 6,
+                "pattern": "^[0-9 +()-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telefono"
+          }
+        },
+        "title": "PacienteEdicion",
+        "type": "object"
+      },
       "PacienteFicha": {
         "properties": {
+          "alta_at": {
+            "description": "Fecha y hora del alta en LisoGen",
+            "format": "date-time",
+            "title": "Alta At",
+            "type": "string"
+          },
+          "alta_por": {
+            "description": "Médico que dio de alta al Paciente",
+            "title": "Alta Por",
+            "type": "string"
+          },
           "apellido": {
             "title": "Apellido",
             "type": "string"
+          },
+          "cambios": {
+            "description": "Alta y modificaciones del Paciente, más reciente primero",
+            "items": {
+              "$ref": "#/components/schemas/EventoAuditoria"
+            },
+            "title": "Cambios",
+            "type": "array"
           },
           "diagnosticos": {
             "items": {
@@ -2148,6 +2511,17 @@
             ],
             "title": "Obra Social"
           },
+          "obra_social_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Social Id"
+          },
           "resumen_historia_clinica": {
             "title": "Resumen Historia Clinica",
             "type": "string"
@@ -2183,7 +2557,9 @@
           "familiograma_url",
           "familiograma_mime",
           "familiograma_advertencias",
-          "estudios"
+          "estudios",
+          "alta_at",
+          "alta_por"
         ],
         "title": "PacienteFicha",
         "type": "object"
@@ -4392,6 +4768,180 @@
         "summary": "Reautorizaciones pendientes (E10)",
         "tags": [
           "administrativo"
+        ]
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "description": "Más reciente primero.",
+        "operationId": "listar_auditoria_get",
+        "parameters": [
+          {
+            "description": "Vacío: todas",
+            "in": "query",
+            "name": "entidad",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "ESTUDIO",
+                      "MUESTRA",
+                      "LOTE",
+                      "PACIENTE"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Vacío: todas",
+              "title": "Entidad"
+            }
+          },
+          {
+            "description": "Día inicial (hora de Argentina)",
+            "in": "query",
+            "name": "desde",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Día inicial (hora de Argentina)",
+              "title": "Desde"
+            }
+          },
+          {
+            "description": "Día final, incluido",
+            "in": "query",
+            "name": "hasta",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Día final, incluido",
+              "title": "Hasta"
+            }
+          },
+          {
+            "in": "query",
+            "name": "estudio_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estudio Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paciente_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Paciente Id"
+            }
+          },
+          {
+            "description": "Suma las consultas (VER_*). Sólo Gerente Médico y Administrativo",
+            "in": "query",
+            "name": "incluir_consultas",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Suma las consultas (VER_*). Sólo Gerente Médico y Administrativo",
+              "title": "Incluir Consultas",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventoAuditoria"
+                  },
+                  "title": "Response Listar Auditoria Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Auditoría de cambios",
+        "tags": [
+          "auditoria"
         ]
       }
     },
@@ -7268,6 +7818,92 @@
           }
         ],
         "summary": "Ficha del Paciente con historial (E6)",
+        "tags": [
+          "medico"
+        ]
+      },
+      "patch": {
+        "description": "Sólo cambian los campos enviados. Cada cambio queda en la auditoría con el valor anterior y nuevo.",
+        "operationId": "editar_paciente_medico_pacientes__paciente_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paciente_id",
+            "required": true,
+            "schema": {
+              "title": "Paciente Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PacienteEdicion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacienteFicha"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Modificar datos del Paciente",
         "tags": [
           "medico"
         ]
