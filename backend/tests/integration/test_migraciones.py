@@ -104,12 +104,12 @@ def _columnas_os(nombre_db: str) -> object:
 def test_migracion_0003_solicitud_obra_social_ida_y_vuelta(bases: tuple[str, str]) -> None:
     _, mig = bases
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0003_solicitud_obra_social")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0003_solicitud_obra_social"
     assert _columnas_os(mig) == 3
     command.downgrade(cfg, "0002_pago_anulable")
     assert _columnas_os(mig) == 0
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0003_solicitud_obra_social")
     assert _columnas_os(mig) == 3
 
 
@@ -126,4 +126,46 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    assert set(Base.metadata.tables) == esperadas
+    assert set(Base.metadata.tables) == esperadas | {"intento_mercadopago"}
+
+
+def test_migracion_0004_intento_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
+    _, mig = bases
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0004_intento_mercadopago")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0004_intento_mercadopago"
+    indice = _scalar(mig, "SELECT to_regclass('public.ux_intento_mp_pendiente')::text")
+    assert indice == "ux_intento_mp_pendiente"
+    command.downgrade(cfg, "0003_solicitud_obra_social")
+    assert _scalar(mig, "SELECT to_regclass('public.intento_mercadopago')::text") is None
+    command.upgrade(cfg, "0004_intento_mercadopago")
+
+
+def test_migracion_0005_cancelacion_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
+    _, mig = bases
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0005_cancelacion_mercadopago")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0005_cancelacion_mercadopago"
+    tiene_columna = (
+        "SELECT count(*) FROM information_schema.columns WHERE table_name='intento_mercadopago' "
+        "AND column_name='cancelacion_rechazada' AND column_default='false'"
+    )
+    assert _scalar(mig, tiene_columna) == 1
+    command.downgrade(cfg, "0004_intento_mercadopago")
+    assert _scalar(mig, tiene_columna) == 0
+    command.upgrade(cfg, "0005_cancelacion_mercadopago")
+
+
+def test_migracion_0006_envio_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
+    _, mig = bases
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0006_envio_mercadopago"
+    tiene_columna = (
+        "SELECT count(*) FROM information_schema.columns WHERE table_name='intento_mercadopago' "
+        "AND column_name='envio_reintentar_at' AND data_type='timestamp with time zone'"
+    )
+    assert _scalar(mig, tiene_columna) == 1
+    command.downgrade(cfg, "0005_cancelacion_mercadopago")
+    assert _scalar(mig, tiene_columna) == 0
+    command.upgrade(cfg, "head")

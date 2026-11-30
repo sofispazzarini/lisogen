@@ -70,6 +70,14 @@ Corren dentro de la API con APScheduler (hora Argentina). Para la demo se pueden
 | `mails` | cada 15" | Envía los avisos por mail pendientes (Mailpit en local) |
 | `fedex` | cada 1' | Sólo con integraciones mock: FedEx confirma los retiros cuya hora ya pasó |
 
+### Pago con Mercado Pago de prueba
+
+El pago simulado está disponible por defecto. Para sumar Checkout Pro vía Orders en la demo, configurá en el `.env` de la raíz `MERCADOPAGO_HABILITADO=true` y el `MERCADOPAGO_ACCESS_TOKEN_PRUEBA` de la aplicación argentina. El máximo de cuotas se configura con `MERCADOPAGO_MAX_CUOTAS` (3 por defecto). El presupuesto está expresado en USD. El checkout usa el dólar oficial vendedor de DolarApi y un respaldo configurable de ARS 1.500 por USD.
+
+En el panel de Mercado Pago, configurá el tópico `orders_v2` con una URL HTTPS pública que llegue a `/integraciones/mercadopago/orders` en el backend. Guardá el secreto en `MERCADOPAGO_WEBHOOK_SECRET`. Para el retorno automático, configurá una base HTTPS del frontend en `MERCADOPAGO_RETORNO_WEB_URL` o `WEB_ORIGIN`. Si usás localhost por HTTP, volvé al presupuesto desde el navegador. Si hace falta enviar un email de comprador, `MERCADOPAGO_EMAIL_COMPRADOR_PRUEBA` permite indicar uno de prueba.
+
+Para probar, abrí como paciente un Estudio **Por pagar** y elegí **Pagar con Mercado Pago (prueba)**. Completá el checkout con una tarjeta de prueba. Al volver, **Verificar estado** consulta directamente a Mercado Pago. Si saliste del checkout antes de pagar, **Cancelar Mercado Pago y volver a las opciones de pago** verifica la cancelación y vuelve a habilitar **Simular pago en efectivo** cuando la orden se cierra. Mientras siga abierta, **Probar efectivo simulado** muestra una vista de prueba y el estudio permanece **Por pagar**.
+
 ## Mapa de escenarios cubiertos
 
 Cada escenario tiene servicio, endpoint, vista y test (detalle en [`docs/TRAZABILIDAD.md`](docs/TRAZABILIDAD.md)).
@@ -83,7 +91,7 @@ Cada escenario tiene servicio, endpoint, vista y test (detalle en [`docs/TRAZABI
 | Bioinformático | E26 registro · E27 Tomar Estudio · E28 Cargar Variantes | `/bioinformatico` |
 | Gerente Médico | E29 registro · E30/E31 Patologías · E32/E33 Cupones | `/gerente` |
 
-Procesos automáticos (Orden del Día, inasistencias, recordatorios, mails, FedEx simulado): ver "Tareas programadas". Fuera de alcance por decisión del PO: tablero de control de gerencia, WhatsApp y pasarela de pago real.
+Procesos automáticos (Orden del Día, inasistencias, recordatorios, mails, FedEx simulado): ver "Tareas programadas". Fuera de alcance por decisión del PO: tablero de control de gerencia, WhatsApp y cobros con Mercado Pago en producción.
 
 ## Estructura
 

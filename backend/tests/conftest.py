@@ -36,6 +36,7 @@ def pytest_configure(config: pytest.Config) -> None:
     for modo in ("APIGEN_MODO", "CUPONES_MODO", "RUTAS_MODO", "CHATBOT_MODO", "OBRAS_SOCIALES_MODO"):
         os.environ[modo] = "mock"
     os.environ["SNOMED_MODO"] = "cache"
+    os.environ["MERCADOPAGO_HABILITADO"] = "false"
     get_settings.cache_clear()
 
 

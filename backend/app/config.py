@@ -2,6 +2,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,17 @@ class Settings(BaseSettings):
 
     web_origin: str = "http://localhost:5173"
     api_public_url: str = "http://localhost:8000"
+
+    # Checkout Pro vía Orders, exclusivamente para el entorno de prueba.
+    mercadopago_habilitado: bool = False
+    mercadopago_access_token_prueba: str = ""
+    mercadopago_webhook_secret: str = ""
+    mercadopago_retorno_web_url: str = ""
+    mercadopago_email_comprador_prueba: str = ""
+    mercadopago_ars_por_usd_fallback: Decimal = Field(
+        default=Decimal("1500.00"), ge=Decimal("0.000001"), le=1000000, decimal_places=6
+    )
+    mercadopago_max_cuotas: int = Field(default=3, ge=1, le=12)
 
     # Integraciones: "mock" es el único modo implementado (DECISIONES T6)
     integraciones_modo: Literal["mock"] = "mock"

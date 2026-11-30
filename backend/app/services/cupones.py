@@ -21,7 +21,7 @@ from app.integrations.registro import Integraciones
 from app.models import Cupon, Estudio, Paciente, ProfesionalMedico, Usuario
 from app.schemas.roles import CuponSalida, MedicoSalida
 from app.services.comun import ahora, guardar_archivo, notificar, url_archivo
-from app.services.finanzas import presupuesto_de
+from app.services.finanzas import exigir_sin_checkout, presupuesto_de
 from app.services.pacientes import paciente_del_medico
 
 MedicoU = aliased(Usuario)
@@ -251,6 +251,7 @@ async def aplicar(
     """E9: canjea el Cupón en la API de Cupones, aplica el % sobre lo que paga el Paciente y lo marca usado.
     El código se ingresa o se lee del PDF con el QR.
     SUPUESTO S6: si no es válido se rechaza (422) y el Presupuesto mantiene el precio original."""
+    await session.refresh(estudio, with_for_update=True)
     if estudio.estado not in (EstadoEstudio.POR_PAGAR, EstadoEstudio.PENDIENTE_AUTORIZACION):
         raise Conflicto("ESTUDIO_NO_POR_PAGAR", "Sólo se aplica un Cupón antes de pagar el Presupuesto.")
     if pdf is not None and not codigo:
@@ -260,6 +261,7 @@ async def aplicar(
     if not codigo or not codigo.strip():
         raise ErrorNegocio("CUPON_INVALIDO", "Ingresá el código del Cupón o subí el PDF con el QR.")
     p = await presupuesto_de(session, estudio)
+    await exigir_sin_checkout(session, p.id)
     if p.cupon_id is not None:
         raise Conflicto("PRESUPUESTO_CON_CUPON", "El Presupuesto ya tiene un Cupón aplicado.")
     if p.modalidad == ModalidadPago.OBRA_SOCIAL:

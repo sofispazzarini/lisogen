@@ -5,6 +5,7 @@ from app.models.cupon import Cupon
 from app.models.estudio import Estudio, EstudioEstadoHistorial, EstudioGen, EstudioPatologia
 from app.models.finanzas import (
     AutorizacionObraSocial,
+    IntentoMercadoPago,
     MovimientoFinanciero,
     Pago,
     Presupuesto,
@@ -53,6 +54,7 @@ __all__ = [
     "Feriado",
     "Gen",
     "IntegracionLog",
+    "IntentoMercadoPago",
     "Lote",
     "MovimientoFinanciero",
     "Muestra",
