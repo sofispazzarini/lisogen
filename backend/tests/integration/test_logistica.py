@@ -1,6 +1,6 @@
 """E23 Orden del Día, E24 Recolectar, E19 Seguir Muestra, E25 Confirmar llegada (Lotes) y E20 FedEx."""
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -14,10 +14,13 @@ from app.domain.enums import (
     EstadoEstudio,
     EstadoLote,
     EstadoMuestra,
-    MotivoReextraccion,
     RolUsuario,
     ServicioExterno,
 )
+from app.domain.errores import ErrorNegocio
+from app.domain.reglas import TZ_AR
+from app.integrations import mock
+from app.integrations.ports import RetiroFedex
 from app.integrations.registro import Adaptadores, Integraciones
 from app.models import (
     Archivo,
@@ -35,6 +38,7 @@ from app.models import (
     Usuario,
 )
 from app.services import logistica
+from app.services.comun import ahora
 from tests import factories, flujos
 from tests.factories import headers
 from tests.flujos import ok
@@ -134,7 +138,8 @@ async def test_sin_orden_en_feriado_ni_sin_muestras(
     assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []  # E23 excepción
     sabado = dia + timedelta(days=(5 - dia.weekday()) % 7 or 7)
     assert await logistica.generar_ordenes_del_dia(session, ints, sabado) == []
-    otro = await flujos.proximo_dia_habil(session, (dia - date.today()).days + 1)
+    # Mismo "hoy" que proximo_dia_habil (hora de Argentina), no el de la máquina (UTC en el CI)
+    otro = await flujos.proximo_dia_habil(session, (dia - ahora().astimezone(TZ_AR).date()).days + 1)
     generadas = await logistica.generar_ordenes_del_dia(session, ints, otro)
     assert len(generadas) == 1
     assert await logistica.generar_ordenes_del_dia(session, ints, otro) == []  # no se regenera (S8)
@@ -214,12 +219,13 @@ async def test_recolectar_en_orden_y_seguir_muestra(
 # --- E25 Confirmar llegada --------------------------------------------------------------------
 
 
-async def test_llegada_con_muestra_insuficiente_y_lote_abierto(
+async def test_llegada_con_muestra_de_poco_volumen_entra_al_lote(
     cliente: httpx.AsyncClient,
     session: AsyncSession,
     adaptadores: Adaptadores,
     demo: dict[RolUsuario, Usuario],
 ) -> None:
+    """SUPUESTO S42: la Muestra de < 2 ml no hace volver al Estudio; entra al Lote con un aviso."""
     transportista, admin = demo[RolUsuario.TRANSPORTISTA], demo[RolUsuario.ADMINISTRATIVO]
     buena = await _lista(session, demo, "Palermo", volumen="4")
     poca = await _lista(session, demo, "Palermo", volumen="1.5")
@@ -228,27 +234,30 @@ async def test_llegada_con_muestra_insuficiente_y_lote_abierto(
 
     llegada = await ok(await cliente.post("/transportista/llegada", headers=headers(transportista)))
     assert llegada["recibidas"] == 2
-    assert llegada["volumen_insuficiente"] == [poca.codigo]
+    assert llegada["volumen_bajo"] == [poca.codigo]
     assert llegada["lotes_sellados"] == [] and llegada["lote_en_formacion"] is not None
 
     assert await flujos.estado(cliente, admin, buena.id) == "EN_LAB_CENTRAL"
-    assert await flujos.estado(cliente, admin, poca.id) == "PAGADO"  # nueva extracción sin costo
+    assert await flujos.estado(cliente, admin, poca.id) == "EN_LAB_CENTRAL"
     m = await session.scalar(select(Muestra).where(Muestra.estudio_id == poca.id))
-    assert m is not None and m.estado == EstadoMuestra.VOLUMEN_INSUFICIENTE and m.lote_id is None
-    sol = await session.scalar(
-        select(SolicitudReextraccion).where(SolicitudReextraccion.estudio_id == poca.id)
-    )
+    assert m is not None
+    await session.refresh(m)
+    assert m.estado == EstadoMuestra.EN_LOTE and m.lote_id is not None
     assert (
-        sol is not None
-        and sol.motivo == MotivoReextraccion.VOLUMEN_INSUFICIENTE
-        and sol.solicitado_por is None
+        await session.scalar(select(SolicitudReextraccion).where(SolicitudReextraccion.estudio_id == poca.id))
+        is None
     )
-    aviso = await session.scalar(
-        select(Notificacion).where(
-            Notificacion.estudio_id == poca.id, Notificacion.cuerpo.contains("1.50 ml")
+    # El Administrativo ve el aviso en el detalle del Estudio y al buscar la Muestra por Paciente
+    detalle = await ok(await cliente.get(f"/administrativo/estudios/{poca.id}", headers=headers(admin)))
+    assert detalle["muestra"]["volumen_bajo"] is True and detalle["muestra"]["volumen_ml"] == "1.50"
+    detalle = await ok(await cliente.get(f"/administrativo/estudios/{buena.id}", headers=headers(admin)))
+    assert detalle["muestra"]["volumen_bajo"] is False
+    muestras = await ok(
+        await cliente.post(
+            "/administrativo/muestras/buscar", json={"texto": poca.codigo}, headers=headers(admin)
         )
     )
-    assert aviso is not None
+    assert [(x["estudio_codigo"], x["volumen_bajo"]) for x in muestras] == [(poca.codigo, True)]
 
     r = await cliente.post("/transportista/llegada", headers=headers(transportista))
     assert r.status_code == 409 and r.json()["code"] == "LLEGADA_CONFIRMADA"
@@ -361,7 +370,9 @@ async def test_programar_retiro_y_webhook_de_fedex(
     lote_db = await session.get(Lote, lote_id)
     assert lote_db is not None
     await session.refresh(lote_db)
-    assert lote_db.fedex_url == f"{get_settings().api_public_url}/integraciones/fedex/lotes/{lote_id}/{token}"
+    assert lote_db.fedex_retiro_id is not None
+    assert lote_db.fedex_url == lote["seguimiento_url"] and lote_db.fedex_retiro_id in lote_db.fedex_url
+    assert log.request["lugar"] == get_settings().fedex_lugar_retiro
 
     r = await cliente.post(f"/integraciones/fedex/lotes/{lote_id}/token-falso")
     assert r.status_code == 404
@@ -374,6 +385,56 @@ async def test_programar_retiro_y_webhook_de_fedex(
     assert m is not None and m.estado == EstadoMuestra.EN_VIAJE_COREA
     ubic = await ok(await cliente.get(f"/administrativo/muestras/{m.id}/ubicacion", headers=headers(admin)))
     assert "Corea" in ubic["descripcion"]
+
+
+async def test_no_se_reprograma_un_retiro(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    adaptadores: Adaptadores,
+    demo: dict[RolUsuario, Usuario],
+) -> None:
+    admin = demo[RolUsuario.ADMINISTRATIVO]
+    lote_id, _ = await _lote_sellado(cliente, session, adaptadores, demo)
+    dia = await flujos.proximo_dia_habil(session)
+    url = f"/administrativo/lotes/{lote_id}/retiro"
+    primero = await ok(
+        await cliente.post(url, json={"fecha_hora": flujos.slot(dia, 11)}, headers=headers(admin))
+    )
+
+    r = await cliente.post(url, json={"fecha_hora": flujos.slot(dia, 12)}, headers=headers(admin))
+
+    assert r.status_code == 409 and r.json()["code"] == "RETIRO_YA_PROGRAMADO"
+    lote = await session.get(Lote, lote_id)
+    assert lote is not None and lote.fedex_url == primero["seguimiento_url"]
+    llamadas = await session.scalar(
+        select(func.count()).where(IntegracionLog.servicio == ServicioExterno.FEDEX)
+    )
+    assert llamadas == 1
+
+
+async def test_si_fedex_falla_el_lote_queda_sin_programar(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    adaptadores: Adaptadores,
+    demo: dict[RolUsuario, Usuario],
+) -> None:
+    class FedexCaido(mock.FedexMock):
+        async def programar_retiro(self, *, fecha_hora: datetime, lugar: str) -> RetiroFedex:
+            raise ErrorNegocio("FEDEX_NO_DISPONIBLE", "No pudimos comunicarnos con FedEx.", 502)
+
+    lote_id, _ = await _lote_sellado(cliente, session, adaptadores, demo)
+    adaptadores.fedex = FedexCaido()
+    dia = await flujos.proximo_dia_habil(session)
+
+    r = await cliente.post(
+        f"/administrativo/lotes/{lote_id}/retiro",
+        json={"fecha_hora": flujos.slot(dia, 11)},
+        headers=headers(demo[RolUsuario.ADMINISTRATIVO]),
+    )
+
+    assert r.status_code == 502 and r.json()["code"] == "FEDEX_NO_DISPONIBLE"
+    lote = await session.get(Lote, lote_id)
+    assert lote is not None and lote.retiro_programado_at is None and lote.fedex_retiro_id is None
 
 
 async def test_no_se_programa_retiro_de_lote_sin_sellar(

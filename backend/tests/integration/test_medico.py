@@ -1,6 +1,7 @@
 """`/medico`: E2 Dar de alta Paciente, E3 Familiograma, E4 Dar de alta Estudio, E5 Asignar Cupón a
 Paciente, E6 Solicitar Reanálisis. Más catálogos, propiedad de los datos y auditoría."""
 
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -17,30 +18,33 @@ from app.domain.enums import (
     RolUsuario,
     ServicioExterno,
     TipoEstudio,
+    TipoResultado,
 )
 from app.integrations.apigen_api import ApigenNoDisponible
 from app.integrations.infra import MailMemoria
 from app.integrations.mock import BioinformaticaMock
-from app.integrations.ports import ConceptoSnomed, ErrorSnomed
+from app.integrations.ports import ConceptoSnomed, DetalleError, ErrorFamiliograma, ErrorSnomed
 from app.integrations.registro import Adaptadores
 from app.models import (
     AuditoriaAcceso,
     Cupon,
     Estudio,
     EstudioGen,
+    Familiar,
     Gen,
     IntegracionLog,
     Notificacion,
     ObraSocial,
     Paciente,
     Patologia,
+    Resultado,
     SnomedConcepto,
     Usuario,
 )
 from app.services.comun import ahora
 from tests import factories
 from tests.factories import headers
-from tests.falsos import SnomedFalla, SnomedFalso
+from tests.falsos import FamiliogramaConReglas, FamiliogramaFalla, SnomedFalla, SnomedFalso
 
 # Síntomas SNOMED del seed
 ACROPARESTESIA, ANGIOQUERATOMA, HIPOHIDROSIS, PROTEINURIA = 79256006, 254788004, 45004005, 29738008
@@ -301,11 +305,12 @@ async def test_alta_con_familiograma_y_ficha_auditada(
     familiares = [
         {
             "parentesco": "MADRE",
-            "nombre": "Marta Rivas",
+            "nombre": "Marta",
+            "apellido": "Rivas",
             "sintomas": "Insuficiencia renal",
             "patologia_diagnosticada_id": await _patologia(session, "Fabry"),
         },
-        {"parentesco": "HERMANO", "nombre": "Pablo Rivas"},
+        {"parentesco": "HERMANO", "nombre": "Pablo", "apellido": "Rivas"},
     ]
     r = await cliente.post(
         "/medico/pacientes",
@@ -318,6 +323,7 @@ async def test_alta_con_familiograma_y_ficha_auditada(
     r = await cliente.get(f"/medico/pacientes/{pid}", headers=headers(medico))
     ficha = r.json()
     assert ficha["familiograma_url"].startswith("memoria://familiograma_pdf/")
+    assert ficha["familiograma_mime"] == "image/svg+xml" and ficha["familiograma_advertencias"] == []
     assert [f["parentesco"] for f in ficha["familiares"]] == ["MADRE", "HERMANO"]
     assert ficha["familiares"][0]["patologia_diagnosticada"] == "Fabry"
     assert ficha["sintomas"] == [{"concept_id": ACROPARESTESIA, "termino": "Acroparestesia"}]
@@ -328,13 +334,213 @@ async def test_alta_con_familiograma_y_ficha_auditada(
     # E3 por separado: agrega familiares y regenera el PDF
     r = await cliente.post(
         f"/medico/pacientes/{pid}/familiograma",
-        json={"familiares": [{"parentesco": "TIA", "nombre": "Ana Rivas"}]},
+        json={"familiares": [{"parentesco": "TIA", "nombre": "Ana", "apellido": "Rivas", "lado": "MATERNO"}]},
         headers=headers(medico),
     )
     assert r.status_code == 200
     r = await cliente.get(f"/medico/pacientes/{pid}", headers=headers(medico))
     assert len(r.json()["familiares"]) == 3
     assert r.json()["familiograma_url"] != ficha["familiograma_url"]
+
+
+async def test_familiar_con_lado_segun_parentesco(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    for familiar in (
+        {"parentesco": "ABUELA", "nombre": "Rosa", "apellido": "Rivas"},  # falta el lado
+        {"parentesco": "PADRE", "nombre": "Raúl", "apellido": "Rivas", "lado": "PATERNO"},  # sobra
+        {"parentesco": "PADRE", "nombre": "Raúl"},  # falta el apellido
+    ):
+        r = await cliente.post(
+            "/medico/pacientes", json=await _alta_paciente(session, familiares=[familiar]), headers=h
+        )
+        assert r.status_code == 422 and r.json()["code"] == "DATOS_INVALIDOS", familiar
+
+
+async def test_familiograma_guarda_las_advertencias(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    familiares = [
+        {"parentesco": "MADRE", "nombre": "Marta", "apellido": "Rivas"},
+        {"parentesco": "OTRO", "nombre": "Elsa", "apellido": "Paz"},
+    ]
+    r = await cliente.post(
+        "/medico/pacientes", json=await _alta_paciente(session, familiares=familiares), headers=h
+    )
+    assert r.status_code == 201, r.text
+    ficha = (await cliente.get(f"/medico/pacientes/{r.json()['id']}", headers=h)).json()
+    assert [a["codigo"] for a in ficha["familiograma_advertencias"]] == ["PARENTESCO_SIN_CODIGO"]
+    assert "Elsa" not in ficha["familiograma_advertencias"][0]["mensaje"]
+    assert len(ficha["familiares"]) == 2  # el familiar se guarda aunque no se dibuje
+
+
+async def test_familiograma_422_de_la_api_se_muestra_con_los_campos(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    r = await cliente.post("/medico/pacientes", json=await _alta_paciente(session), headers=h)
+    pid = r.json()["id"]
+    falso = FamiliogramaFalla(
+        ErrorFamiliograma(
+            "API de familiograma HTTP 422",
+            status=422,
+            detalles=(DetalleError("personas.1.parentesco", "REFERENCIA_AMBIGUA: falta la madre"),),
+        )
+    )
+    adaptadores.familiograma = falso
+    r = await cliente.post(
+        f"/medico/pacientes/{pid}/familiograma",
+        json={
+            "familiares": [{"parentesco": "ABUELA", "nombre": "Rosa", "apellido": "Paz", "lado": "MATERNO"}]
+        },
+        headers=h,
+    )
+    assert r.status_code == 422
+    cuerpo = r.json()
+    assert cuerpo["code"] == "FAMILIOGRAMA_DATOS_INVALIDOS"
+    assert "Familiar n.º 1 (abuela materno): falta la madre" in cuerpo["message"]
+    assert cuerpo["campos"] == ["Familiar n.º 1 (abuela materno) · parentesco"]
+    assert [p.parentesco for p in falso.recibidas] == [0, 3]
+
+
+async def test_alta_sigue_aunque_falle_el_familiograma_y_se_regenera_desde_la_ficha(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    real = adaptadores.familiograma
+    adaptadores.familiograma = FamiliogramaFalla(ErrorFamiliograma("HTTP 502", status=502))
+    familiares = [{"parentesco": "MADRE", "nombre": "Marta", "apellido": "Rivas"}]
+    r = await cliente.post(
+        "/medico/pacientes", json=await _alta_paciente(session, familiares=familiares), headers=h
+    )
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    ficha = (await cliente.get(f"/medico/pacientes/{pid}", headers=h)).json()
+    assert ficha["familiograma_url"] is None and len(ficha["familiares"]) == 1
+    assert [a["codigo"] for a in ficha["familiograma_advertencias"]] == ["FAMILIOGRAMA_PENDIENTE"]
+    log = await session.scalar(
+        select(IntegracionLog).where(IntegracionLog.servicio == ServicioExterno.FAMILIOGRAMA)
+    )
+    assert log is not None and not log.ok and "Marta" not in str(log.request)
+
+    # Vuelve la API: se regenera sin cargar familiares nuevos
+    adaptadores.familiograma = real
+    r = await cliente.post(f"/medico/pacientes/{pid}/familiograma", json={"familiares": []}, headers=h)
+    assert r.status_code == 200, r.text
+    ficha = (await cliente.get(f"/medico/pacientes/{pid}", headers=h)).json()
+    assert ficha["familiograma_mime"] == "image/svg+xml" and ficha["familiograma_advertencias"] == []
+    assert len(ficha["familiares"]) == 1
+
+
+async def test_familiograma_deja_fuera_a_quien_le_falta_su_referencia(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+) -> None:
+    """Primo paterno → tío paterno → abuelo paterno: sin abuelo, la API rechaza al tío; sin tío, al primo.
+    Se dibuja el resto y cada exclusión queda como advertencia (no se inventan personas)."""
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    falso = FamiliogramaConReglas()
+    adaptadores.familiograma = falso
+    familiares = [
+        {"parentesco": "MADRE", "nombre": "Marta", "apellido": "Rivas"},
+        {"parentesco": "TIO", "nombre": "Raúl", "apellido": "Rivas", "lado": "PATERNO"},
+        {"parentesco": "PRIMA", "nombre": "Sol", "apellido": "Rivas", "lado": "PATERNO"},
+    ]
+    r = await cliente.post(
+        "/medico/pacientes", json=await _alta_paciente(session, familiares=familiares), headers=h
+    )
+    pid = r.json()["id"]
+    ficha = (await cliente.get(f"/medico/pacientes/{pid}", headers=h)).json()
+    assert ficha["familiograma_mime"] == "image/svg+xml"
+    assert [a["codigo"] for a in ficha["familiograma_advertencias"]] == ["FAMILIAR_SIN_REFERENCIA"] * 2
+    assert (
+        "familiar n.º 2 (tio paterno): necesita un abuelo/a paterno/a"
+        in ficha["familiograma_advertencias"][0]["mensaje"]
+    )
+    assert falso.pedidos == [[0, 1, 6, 8], [0, 1, 8], [0, 1]]
+
+    # Con el abuelo paterno cargado, se dibujan todos
+    r = await cliente.post(
+        f"/medico/pacientes/{pid}/familiograma",
+        json={
+            "familiares": [{"parentesco": "ABUELO", "nombre": "José", "apellido": "Rivas", "lado": "PATERNO"}]
+        },
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    ficha = (await cliente.get(f"/medico/pacientes/{pid}", headers=h)).json()
+    assert ficha["familiograma_advertencias"] == [] and falso.pedidos[-1] == [0, 1, 6, 8, 4]
+
+
+async def test_familiograma_error_que_no_es_de_referencia_se_muestra(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    pid = (await cliente.post("/medico/pacientes", json=await _alta_paciente(session), headers=h)).json()[
+        "id"
+    ]
+    adaptadores.familiograma = FamiliogramaConReglas()
+    r = await cliente.post(
+        f"/medico/pacientes/{pid}/familiograma",
+        json={
+            "familiares": [
+                {"parentesco": "MADRE", "nombre": "Marta", "apellido": "Rivas"},
+                {"parentesco": "PADRE", "nombre": "Raúl", "apellido": "Rivas"},
+                {"parentesco": "PADRE", "nombre": "Luis", "apellido": "Paz"},
+            ]
+        },
+        headers=h,
+    )
+    assert r.status_code == 422
+    assert "Familiar n.º 3 (padre): hay más de dos progenitores." in r.json()["message"]
+    ficha = (await cliente.get(f"/medico/pacientes/{pid}", headers=h)).json()
+    assert ficha["familiares"] == []  # E3 por separado: no se guarda nada
+
+
+@pytest.mark.parametrize(
+    ("status", "codigo", "http"),
+    [
+        (401, "FAMILIOGRAMA_NO_DISPONIBLE", 502),
+        (415, "FAMILIOGRAMA_ERROR_INTERNO", 502),
+        (413, "FAMILIOGRAMA_DEMASIADO_GRANDE", 422),
+        (502, "FAMILIOGRAMA_SIN_RESPUESTA", 502),
+        (0, "FAMILIOGRAMA_SIN_RESPUESTA", 502),
+    ],
+)
+async def test_familiograma_errores_de_la_api(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+    status: int,
+    codigo: str,
+    http: int,
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    pid = (await cliente.post("/medico/pacientes", json=await _alta_paciente(session), headers=h)).json()[
+        "id"
+    ]
+    adaptadores.familiograma = FamiliogramaFalla(ErrorFamiliograma(f"HTTP {status}", status=status))
+    r = await cliente.post(
+        f"/medico/pacientes/{pid}/familiograma",
+        json={"familiares": [{"parentesco": "MADRE", "nombre": "Marta", "apellido": "Rivas"}]},
+        headers=h,
+    )
+    assert (r.status_code, r.json()["code"]) == (http, codigo)
+    assert "FAMILIOGRAMA_API_KEY" not in r.text
 
 
 async def test_alta_sin_familiares_deja_seccion_vacia(
@@ -344,6 +550,90 @@ async def test_alta_sin_familiares_deja_seccion_vacia(
     r = await cliente.post("/medico/pacientes", json=await _alta_paciente(session), headers=headers(medico))
     ficha = (await cliente.get(f"/medico/pacientes/{r.json()['id']}", headers=headers(medico))).json()
     assert ficha["familiares"] == [] and ficha["familiograma_url"] is None
+
+
+# --- Historial de la familia -----------------------------------------------------------------
+
+
+async def test_alta_asigna_familia_y_se_puede_vincular(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    h = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    r = await cliente.post("/medico/pacientes", json=await _alta_paciente(session), headers=h)
+    madre = (await cliente.get(f"/medico/pacientes/{r.json()['id']}", headers=h)).json()
+    assert re.fullmatch(r"FAM-\d{6}", madre["familia_codigo"])
+
+    # Alta de la hija con el número de la madre: queda en la misma familia
+    hija = await _alta_paciente(
+        session,
+        dni="40999111",
+        email="hija.rivas@test.com.ar",
+        familia_codigo=madre["familia_codigo"].lower(),
+    )
+    r = await cliente.post("/medico/pacientes", json=hija, headers=h)
+    assert r.status_code == 201, r.text
+    ficha_hija = (await cliente.get(f"/medico/pacientes/{r.json()['id']}", headers=h)).json()
+    assert ficha_hija["familia_codigo"] == madre["familia_codigo"]
+
+    # Un primo dado de alta aparte se vincula después desde la ficha
+    primo = await _alta_paciente(session, dni="40999222", email="primo.rivas@test.com.ar")
+    pid = (await cliente.post("/medico/pacientes", json=primo, headers=h)).json()["id"]
+    r = await cliente.put(
+        f"/medico/pacientes/{pid}/familia", json={"familia_codigo": madre["familia_codigo"]}, headers=h
+    )
+    assert r.status_code == 200, r.text
+    auditorias = await session.scalar(
+        select(func.count()).where(AuditoriaAcceso.accion == "VINCULAR_FAMILIA")
+    )
+    assert auditorias == 2
+
+    for codigo, esperado in (("FAM-999999", "FAMILIA_INEXISTENTE"), ("familia-1", "DATOS_INVALIDOS")):
+        r = await cliente.put(f"/medico/pacientes/{pid}/familia", json={"familia_codigo": codigo}, headers=h)
+        assert r.status_code == 422 and r.json()["code"] == esperado
+
+
+async def test_historial_de_la_familia(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    medico, bio = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.BIOINFORMATICO]
+    otro_medico = await factories.usuario(session, RolUsuario.MEDICO_TRATANTE)
+    propio = await factories.paciente(session, medico)
+    ajeno = await factories.paciente(session, otro_medico, fecha_nacimiento=date(1960, 1, 1))
+    ajeno.familia_codigo = propio.familia_codigo
+    session.add(Familiar(paciente_id=ajeno.id, parentesco="MADRE", nombre="Elsa", apellido="Gómez"))
+    finalizado = await factories.estudio_en(
+        session, ajeno, otro_medico, EstadoEstudio.FINALIZADO, bioinformatico=bio
+    )
+    session.add(Resultado(estudio_id=finalizado.id, tipo=TipoResultado.POSITIVO, confirmado_por=bio.id))
+    await session.flush()
+
+    r = await cliente.get(f"/medico/familias/{propio.familia_codigo}", headers=headers(medico))
+    assert r.status_code == 200, r.text
+    historial = r.json()
+    assert historial["familia_codigo"] == propio.familia_codigo
+    mayor, menor = historial["miembros"]  # ordenados por fecha de nacimiento
+    assert mayor["paciente_id"] is None  # no está a cargo del Médico: no puede abrir su ficha
+    assert menor["paciente_id"] == propio.id
+    assert [(e["codigo"], e["estado"], e["resultado"]) for e in mayor["estudios"]] == [
+        (finalizado.codigo, "FINALIZADO", "POSITIVO")
+    ]
+    assert mayor["familiares_declarados"][0]["nombre"] == "Elsa"
+    for dato in ("dni", "telefono", "email_contacto"):  # sin datos de contacto
+        assert dato not in mayor
+    assert ajeno.dni not in r.text and ajeno.email_contacto not in r.text
+    auditoria = await session.scalar(
+        select(AuditoriaAcceso).where(AuditoriaAcceso.accion == "VER_HISTORIAL_FAMILIA")
+    )
+    assert auditoria is not None and auditoria.usuario_id == medico.id
+
+    # Un Médico sin Pacientes en esa familia no la ve
+    tercero = await factories.usuario(session, RolUsuario.MEDICO_TRATANTE)
+    r = await cliente.get(f"/medico/familias/{propio.familia_codigo}", headers=headers(tercero))
+    assert r.status_code == 403
+    r = await cliente.get("/medico/familias/FAM-999999", headers=headers(medico))
+    assert r.status_code == 404
+    r = await cliente.get("/medico/familias/cualquiera", headers=headers(medico))
+    assert r.status_code == 422
 
 
 async def test_medico_solo_ve_sus_pacientes(

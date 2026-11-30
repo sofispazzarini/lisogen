@@ -4,18 +4,22 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import EmailStr, Field, StringConstraints
+from pydantic import BeforeValidator, EmailStr, Field, StringConstraints, model_validator
 
 from app.domain.enums import (
     ClasifVariante,
     ConceptoMov,
     EstadoCupon,
+    EstadoEstudio,
     EstadoLote,
     EstadoMuestra,
     EstadoParada,
     EstadoReaut,
+    LadoFamiliar,
     ModalidadPago,
     Parentesco,
+    TipoEstudio,
+    TipoResultado,
     TipoSospecha,
 )
 from app.schemas.comun import CentroSalida, Concepto, Esquema, EstudioResumen, GenEstudio
@@ -24,15 +28,38 @@ SimboloGen = Annotated[
     str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9-]{2,15}$")
 ]
 TextoCorto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+# Se normaliza antes de validar: el Médico puede tipear "fam-000123 "
+CodigoFamilia = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip().upper() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^FAM-\d{6}$"),
+]
 
 # --- Médico Tratante (E2–E6) ------------------------------------------------------------------
+
+
+_CON_LADO = frozenset(
+    {Parentesco.ABUELO, Parentesco.ABUELA, Parentesco.TIO, Parentesco.TIA, Parentesco.PRIMO, Parentesco.PRIMA}
+)
 
 
 class FamiliarEntrada(Esquema):
     parentesco: Parentesco
     nombre: TextoCorto
+    apellido: TextoCorto
+    lado: LadoFamiliar | None = Field(
+        default=None, description="Obligatorio para abuelos, tíos y primos; vacío para el resto."
+    )
     sintomas: str | None = Field(default=None, max_length=500)
     patologia_diagnosticada_id: int | None = None
+
+    @model_validator(mode="after")
+    def _lado_segun_parentesco(self) -> "FamiliarEntrada":
+        if self.parentesco in _CON_LADO and self.lado is None:
+            raise ValueError("indicá si es del lado materno o paterno")
+        if self.parentesco not in _CON_LADO and self.lado is not None:
+            raise ValueError("el lado sólo corresponde a abuelos, tíos y primos")
+        return self
 
 
 class DiagnosticoEntrada(Esquema):
@@ -53,10 +80,16 @@ class PacienteAlta(Esquema):
     sintomas: list[int] = Field(min_length=1, description="concept_id SNOMED CT")
     diagnosticos: list[DiagnosticoEntrada] = Field(min_length=1)
     familiares: list[FamiliarEntrada] = Field(default_factory=list)
+    familia_codigo: CodigoFamilia | None = Field(
+        default=None,
+        description="Número de familia de otro Paciente (FAM-000123) para vincularlo. Vacío: familia nueva.",
+    )
 
 
 class FamiliogramaEntrada(Esquema):
-    familiares: list[FamiliarEntrada] = Field(min_length=1)
+    familiares: list[FamiliarEntrada] = Field(
+        default_factory=list, description="Familiares nuevos. Vacío: regenera la imagen con los ya cargados."
+    )
 
 
 class BuscarEntrada(Esquema):
@@ -81,12 +114,20 @@ class DiagnosticoSalida(Esquema):
 class FamiliarSalida(Esquema):
     parentesco: Parentesco
     nombre: str
+    apellido: str | None
+    lado: LadoFamiliar | None
     sintomas: str | None
     patologia_diagnosticada: str | None
 
 
+class AdvertenciaSalida(Esquema):
+    codigo: str
+    mensaje: str
+
+
 class PacienteFicha(Esquema):
     id: int
+    familia_codigo: str
     dni: str
     nombre: str
     apellido: str
@@ -101,7 +142,41 @@ class PacienteFicha(Esquema):
     diagnosticos: list[DiagnosticoSalida]
     familiares: list[FamiliarSalida]
     familiograma_url: str | None
+    familiograma_mime: str | None = Field(
+        description="image/svg+xml, o application/pdf si es anterior a la API"
+    )
+    familiograma_advertencias: list[AdvertenciaSalida]
     estudios: list[EstudioResumen]
+
+
+class VincularFamiliaEntrada(Esquema):
+    familia_codigo: CodigoFamilia
+
+
+class EstudioFamilia(Esquema):
+    codigo: str
+    tipo: TipoEstudio
+    estado: EstadoEstudio
+    estado_etiqueta: str
+    patologias: list[str]
+    resultado: TipoResultado | None
+    created_at: datetime
+
+
+class MiembroFamilia(Esquema):
+    """Un Paciente de la familia. Sin datos de contacto ni DNI. `paciente_id` sólo viene si el Médico
+    puede abrir su ficha (lo dio de alta o tiene Estudios suyos)."""
+
+    paciente_id: int | None
+    nombre_completo: str
+    fecha_nacimiento: date
+    estudios: list[EstudioFamilia]
+    familiares_declarados: list[FamiliarSalida]
+
+
+class HistorialFamilia(Esquema):
+    familia_codigo: str
+    miembros: list[MiembroFamilia]
 
 
 class EstudioAlta(Esquema):
@@ -223,6 +298,7 @@ class MuestraSalida(Esquema):
     paciente: str
     nro_extraccion: int
     volumen_ml: Decimal
+    volumen_bajo: bool = Field(description="Menos de 2 ml: sigue su curso, pero puede llegar mal a Corea")
     estado: EstadoMuestra
     centro: str
     tomada_at: datetime
@@ -249,6 +325,7 @@ class LoteSalida(Esquema):
     sellado_at: datetime | None
     retiro_programado_at: datetime | None
     fedex_confirmado_at: datetime | None
+    seguimiento_url: str | None
     csv_url: str | None
     autorizacion_url: str | None
 
@@ -258,7 +335,7 @@ class RetiroEntrada(Esquema):
 
 
 class ReextraccionEntrada(Esquema):
-    motivo: Literal["DESNATURALIZADA"] = "DESNATURALIZADA"
+    motivo: Literal["DESNATURALIZADA", "MALA_CALIDAD"] = "DESNATURALIZADA"
     detalle: str | None = Field(default=None, max_length=500)
 
 
@@ -316,7 +393,9 @@ class PosicionEntrada(Esquema):
 
 class LlegadaSalida(Esquema):
     recibidas: int
-    volumen_insuficiente: list[str]
+    volumen_bajo: list[str] = Field(
+        description="Estudios cuya Muestra llegó con menos de 2 ml: entran al Lote igual (aviso)"
+    )
     lotes_sellados: list[str]
     lote_en_formacion: str | None
 

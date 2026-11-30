@@ -1,12 +1,15 @@
-"""La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1) y la 0003
-agrega las columnas de la solicitud de Obra Social (DECISIONES S37)."""
+"""La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1), la
+0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
+(D2), la 0005 el id del retiro de FedEx (D3) y la 0006 el número de familia y la mala calidad (D4).
+Cada prueba de migración usa una base propia. Las revisiones de cada rama se prueban por separado
+de la revisión que las une."""
 
-import os
 import re
 import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -44,21 +47,29 @@ def _dump(nombre_db: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def bases() -> Iterator[tuple[str, str]]:
-    sufijo = os.getpid()
-    ref, mig = f"lisogen_ref_{sufijo}", f"lisogen_mig_{sufijo}"
+def ref() -> Iterator[str]:
+    ref = f"lisogen_ref_{uuid4().hex}"
     crear_base(ref)
+    try:
+        with psycopg.connect(url_libpq(ref), autocommit=True) as c:
+            c.execute(SCHEMA_SQL.read_text(encoding="utf-8"))  # type: ignore[arg-type]
+        yield ref
+    finally:
+        borrar_base(ref)
+
+
+@pytest.fixture
+def mig() -> Iterator[str]:
+    mig = f"lisogen_mig_{uuid4().hex}"
     crear_base(mig)
-    with psycopg.connect(url_libpq(ref), autocommit=True) as c:
-        c.execute(SCHEMA_SQL.read_text(encoding="utf-8"))  # type: ignore[arg-type]
-    yield ref, mig
-    borrar_base(ref)
-    borrar_base(mig)
+    try:
+        yield mig
+    finally:
+        borrar_base(mig)
 
 
 @pytest.mark.skipif(shutil.which("pg_dump") is None, reason="pg_dump no está instalado")
-def test_migracion_0001_reproduce_schema_sql(bases: tuple[str, str]) -> None:
-    ref, mig = bases
+def test_migracion_0001_reproduce_schema_sql(ref: str, mig: str) -> None:
     command.upgrade(alembic_config(mig), "0001_initial")
     assert _dump(mig) == _dump(ref)
 
@@ -69,8 +80,7 @@ def _scalar(nombre_db: str, sql: str) -> object:
         return fila[0] if fila else None
 
 
-def test_migracion_0002_pago_anulable_ida_y_vuelta(bases: tuple[str, str]) -> None:
-    _, mig = bases
+def test_migracion_0002_pago_anulable_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
     command.upgrade(cfg, "head")
     assert (
@@ -93,6 +103,22 @@ def test_migracion_0002_pago_anulable_ida_y_vuelta(bases: tuple[str, str]) -> No
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0002_pago_anulable"
 
 
+def test_migracion_0005_fedex_retiro_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    columna = (
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_name='lote' AND column_name='fedex_retiro_id'"
+    )
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
+    command.downgrade(cfg, "0005_lote_fedex_retiro")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0005_lote_fedex_retiro"
+    assert _scalar(mig, columna) == 1
+    command.downgrade(cfg, "0004_familiograma_api")
+    assert _scalar(mig, columna) == 0
+    command.upgrade(cfg, "0005_lote_fedex_retiro")
+    assert _scalar(mig, columna) == 1
+
+
 def _columnas_os(nombre_db: str) -> object:
     return _scalar(
         nombre_db,
@@ -101,10 +127,10 @@ def _columnas_os(nombre_db: str) -> object:
     )
 
 
-def test_migracion_0003_solicitud_obra_social_ida_y_vuelta(bases: tuple[str, str]) -> None:
-    _, mig = bases
+def test_migracion_0003_solicitud_obra_social_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "0003_solicitud_obra_social")
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0003_solicitud_obra_social")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0003_solicitud_obra_social"
     assert _columnas_os(mig) == 3
     command.downgrade(cfg, "0002_pago_anulable")
@@ -113,8 +139,68 @@ def test_migracion_0003_solicitud_obra_social_ida_y_vuelta(bases: tuple[str, str
     assert _columnas_os(mig) == 3
 
 
-def test_schema_tiene_todas_las_tablas_del_contrato(bases: tuple[str, str]) -> None:
-    ref, _ = bases
+def _columnas_familiograma(nombre_db: str) -> object:
+    return _scalar(
+        nombre_db,
+        "SELECT count(*) FROM information_schema.columns WHERE (table_name='familiar' "
+        "AND column_name IN ('apellido', 'lado')) "
+        "OR (table_name='paciente' AND column_name='familiograma_advertencias')",
+    )
+
+
+def test_migracion_0004_familiograma_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
+    command.downgrade(cfg, "0004_familiograma_api")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0004_familiograma_api"
+    assert _columnas_familiograma(mig) == 3
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='lado_familiar'") == 1
+    command.downgrade(cfg, "0003_solicitud_obra_social")
+    assert _columnas_familiograma(mig) == 0
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='lado_familiar'") == 0
+    command.upgrade(cfg, "0004_familiograma_api")
+    assert _columnas_familiograma(mig) == 3
+
+
+def test_migracion_0006_familia_y_mala_calidad_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0005_lote_fedex_retiro")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # un Paciente previo a la migración
+        c.execute(
+            "INSERT INTO usuario (email, password_hash, rol, nombre, apellido, telefono) "
+            "VALUES ('m@test.com.ar', 'x', 'MEDICO_TRATANTE', 'M', 'T', '111111')"
+        )
+        c.execute("INSERT INTO profesional_medico (usuario_id, matricula) SELECT id, 'MP1' FROM usuario")
+        c.execute(
+            "INSERT INTO paciente (dni, nombre, apellido, fecha_nacimiento, telefono, email_contacto, "
+            "es_menor_al_alta, resumen_historia_clinica, medico_alta_id) "
+            "SELECT '30111222', 'A', 'B', '1990-01-01', '111111', 'a@test.com.ar', false, 'r', id "
+            "FROM usuario"
+        )
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0006_familia_y_mala_calidad"
+    assert _scalar(mig, "SELECT familia_codigo FROM paciente") == "FAM-000001"
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # los nuevos reciben el siguiente número
+        c.execute(
+            "INSERT INTO paciente (dni, nombre, apellido, fecha_nacimiento, telefono, email_contacto, "
+            "es_menor_al_alta, resumen_historia_clinica, medico_alta_id) "
+            "SELECT '30111333', 'C', 'D', '1990-01-01', '111111', 'c@test.com.ar', false, 'r', id "
+            "FROM usuario"
+        )
+    assert _scalar(mig, "SELECT max(familia_codigo) FROM paciente") == "FAM-000002"
+    assert _scalar(mig, "SELECT 'MALA_CALIDAD' = ANY(enum_range(NULL::motivo_reextraccion)::text[])") is True
+
+    command.downgrade(cfg, "0005_lote_fedex_retiro")
+    assert (
+        _scalar(mig, "SELECT count(*) FROM information_schema.columns WHERE column_name='familia_codigo'")
+        == 0
+    )
+    assert _scalar(mig, "SELECT 'MALA_CALIDAD' = ANY(enum_range(NULL::estado_muestra)::text[])") is False
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
+    assert _scalar(mig, "SELECT count(familia_codigo) FROM paciente") == 2
+
+
+def test_schema_tiene_todas_las_tablas_del_contrato(ref: str) -> None:
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", SCHEMA_SQL.read_text(encoding="utf-8")))
     with psycopg.connect(url_libpq(ref)) as c:
         reales = {r[0] for r in c.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'")}
@@ -129,8 +215,7 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     assert set(Base.metadata.tables) == esperadas | {"intento_mercadopago"}
 
 
-def test_migracion_0004_intento_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
-    _, mig = bases
+def test_migracion_0004_intento_mercadopago_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
     command.upgrade(cfg, "0004_intento_mercadopago")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0004_intento_mercadopago"
@@ -141,8 +226,7 @@ def test_migracion_0004_intento_mercadopago_ida_y_vuelta(bases: tuple[str, str])
     command.upgrade(cfg, "0004_intento_mercadopago")
 
 
-def test_migracion_0005_cancelacion_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
-    _, mig = bases
+def test_migracion_0005_cancelacion_mercadopago_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
     command.upgrade(cfg, "0005_cancelacion_mercadopago")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0005_cancelacion_mercadopago"
@@ -156,10 +240,9 @@ def test_migracion_0005_cancelacion_mercadopago_ida_y_vuelta(bases: tuple[str, s
     command.upgrade(cfg, "0005_cancelacion_mercadopago")
 
 
-def test_migracion_0006_envio_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -> None:
-    _, mig = bases
+def test_migracion_0006_envio_mercadopago_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0006_envio_mercadopago")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0006_envio_mercadopago"
     tiene_columna = (
         "SELECT count(*) FROM information_schema.columns WHERE table_name='intento_mercadopago' "
@@ -168,4 +251,21 @@ def test_migracion_0006_envio_mercadopago_ida_y_vuelta(bases: tuple[str, str]) -
     assert _scalar(mig, tiene_columna) == 1
     command.downgrade(cfg, "0005_cancelacion_mercadopago")
     assert _scalar(mig, tiene_columna) == 0
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0006_envio_mercadopago")
+    assert _scalar(mig, tiene_columna) == 1
+
+
+@pytest.mark.parametrize("origen", [None, "0006_envio_mercadopago", "0006_familia_y_mala_calidad"])
+def test_migracion_0007_une_las_dos_ramas(mig: str, origen: str | None) -> None:
+    cfg = alembic_config(mig)
+    revision_union = "0007_merge_mp_development"
+    if origen is not None:
+        command.upgrade(cfg, origen)
+
+    command.upgrade(cfg, revision_union)
+    command.upgrade(cfg, revision_union)
+
+    assert _scalar(mig, "SELECT array_agg(version_num) FROM alembic_version") == [revision_union]
+    indice = _scalar(mig, "SELECT to_regclass('public.ux_intento_mp_pendiente')::text")
+    assert indice == "ux_intento_mp_pendiente"
+    assert _scalar(mig, "SELECT 'MALA_CALIDAD' = ANY(enum_range(NULL::motivo_reextraccion)::text[])") is True

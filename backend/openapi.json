@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AdvertenciaSalida": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "mensaje"
+        ],
+        "title": "AdvertenciaSalida",
+        "type": "object"
+      },
       "AgendaDia": {
         "properties": {
           "fecha": {
@@ -724,6 +742,7 @@
           "EN_VIAJE_COREA",
           "PROCESADA",
           "DESNATURALIZADA",
+          "MALA_CALIDAD",
           "VOLUMEN_INSUFICIENTE"
         ],
         "title": "EstadoMuestra",
@@ -950,6 +969,16 @@
           "medico_tratante": {
             "$ref": "#/components/schemas/PersonaResumen"
           },
+          "muestra": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MuestraEstudio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paciente": {
             "$ref": "#/components/schemas/PersonaResumen"
           },
@@ -1037,6 +1066,57 @@
         "title": "EstudioDetalle",
         "type": "object"
       },
+      "EstudioFamilia": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoEstudio"
+          },
+          "estado_etiqueta": {
+            "title": "Estado Etiqueta",
+            "type": "string"
+          },
+          "patologias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Patologias",
+            "type": "array"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoResultado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoEstudio"
+          }
+        },
+        "required": [
+          "codigo",
+          "tipo",
+          "estado",
+          "estado_etiqueta",
+          "patologias",
+          "resultado",
+          "created_at"
+        ],
+        "title": "EstudioFamilia",
+        "type": "object"
+      },
       "EstudioResumen": {
         "properties": {
           "codigo": {
@@ -1102,6 +1182,23 @@
       },
       "FamiliarEntrada": {
         "properties": {
+          "apellido": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Apellido",
+            "type": "string"
+          },
+          "lado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LadoFamiliar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Obligatorio para abuelos, tíos y primos; vacío para el resto."
+          },
           "nombre": {
             "maxLength": 120,
             "minLength": 1,
@@ -1137,13 +1234,35 @@
         },
         "required": [
           "parentesco",
-          "nombre"
+          "nombre",
+          "apellido"
         ],
         "title": "FamiliarEntrada",
         "type": "object"
       },
       "FamiliarSalida": {
         "properties": {
+          "apellido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apellido"
+          },
+          "lado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LadoFamiliar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "nombre": {
             "title": "Nombre",
             "type": "string"
@@ -1177,6 +1296,8 @@
         "required": [
           "parentesco",
           "nombre",
+          "apellido",
+          "lado",
           "sintomas",
           "patologia_diagnosticada"
         ],
@@ -1186,17 +1307,14 @@
       "FamiliogramaEntrada": {
         "properties": {
           "familiares": {
+            "description": "Familiares nuevos. Vacío: regenera la imagen con los ya cargados.",
             "items": {
               "$ref": "#/components/schemas/FamiliarEntrada"
             },
-            "minItems": 1,
             "title": "Familiares",
             "type": "array"
           }
         },
-        "required": [
-          "familiares"
-        ],
         "title": "FamiliogramaEntrada",
         "type": "object"
       },
@@ -1297,6 +1415,27 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistorialFamilia": {
+        "properties": {
+          "familia_codigo": {
+            "title": "Familia Codigo",
+            "type": "string"
+          },
+          "miembros": {
+            "items": {
+              "$ref": "#/components/schemas/MiembroFamilia"
+            },
+            "title": "Miembros",
+            "type": "array"
+          }
+        },
+        "required": [
+          "familia_codigo",
+          "miembros"
+        ],
+        "title": "HistorialFamilia",
         "type": "object"
       },
       "HistorialItem": {
@@ -1429,6 +1568,15 @@
         "title": "InicioMercadoPago",
         "type": "object"
       },
+      "LadoFamiliar": {
+        "description": "Rama de abuelos, tíos y primos (la API de familiograma usa códigos distintos para cada lado).",
+        "enum": [
+          "MATERNO",
+          "PATERNO"
+        ],
+        "title": "LadoFamiliar",
+        "type": "string"
+      },
       "LlegadaSalida": {
         "properties": {
           "lote_en_formacion": {
@@ -1453,17 +1601,18 @@
             "title": "Recibidas",
             "type": "integer"
           },
-          "volumen_insuficiente": {
+          "volumen_bajo": {
+            "description": "Estudios cuya Muestra llegó con menos de 2 ml: entran al Lote igual (aviso)",
             "items": {
               "type": "string"
             },
-            "title": "Volumen Insuficiente",
+            "title": "Volumen Bajo",
             "type": "array"
           }
         },
         "required": [
           "recibidas",
-          "volumen_insuficiente",
+          "volumen_bajo",
           "lotes_sellados",
           "lote_en_formacion"
         ],
@@ -1565,6 +1714,17 @@
             ],
             "title": "Retiro Programado At"
           },
+          "seguimiento_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seguimiento Url"
+          },
           "sellado_at": {
             "anyOf": [
               {
@@ -1588,6 +1748,7 @@
           "sellado_at",
           "retiro_programado_at",
           "fedex_confirmado_at",
+          "seguimiento_url",
           "csv_url",
           "autorizacion_url"
         ],
@@ -1620,6 +1781,54 @@
           "cupones_disponibles"
         ],
         "title": "MedicoSalida",
+        "type": "object"
+      },
+      "MiembroFamilia": {
+        "description": "Un Paciente de la familia. Sin datos de contacto ni DNI. `paciente_id` sólo viene si el Médico\npuede abrir su ficha (lo dio de alta o tiene Estudios suyos).",
+        "properties": {
+          "estudios": {
+            "items": {
+              "$ref": "#/components/schemas/EstudioFamilia"
+            },
+            "title": "Estudios",
+            "type": "array"
+          },
+          "familiares_declarados": {
+            "items": {
+              "$ref": "#/components/schemas/FamiliarSalida"
+            },
+            "title": "Familiares Declarados",
+            "type": "array"
+          },
+          "fecha_nacimiento": {
+            "format": "date",
+            "title": "Fecha Nacimiento",
+            "type": "string"
+          },
+          "nombre_completo": {
+            "title": "Nombre Completo",
+            "type": "string"
+          },
+          "paciente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paciente Id"
+          }
+        },
+        "required": [
+          "paciente_id",
+          "nombre_completo",
+          "fecha_nacimiento",
+          "estudios",
+          "familiares_declarados"
+        ],
+        "title": "MiembroFamilia",
         "type": "object"
       },
       "ModalidadPago": {
@@ -1676,6 +1885,34 @@
         "title": "MovimientoSalida",
         "type": "object"
       },
+      "MuestraEstudio": {
+        "description": "Última Muestra del Estudio. `volumen_bajo`: menos de 2 ml, sigue su curso pero puede llegar mal a\nCorea; si pasa, el Administrativo pide una nueva extracción (SUPUESTO S42).",
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoMuestra"
+          },
+          "nro_extraccion": {
+            "title": "Nro Extraccion",
+            "type": "integer"
+          },
+          "volumen_bajo": {
+            "title": "Volumen Bajo",
+            "type": "boolean"
+          },
+          "volumen_ml": {
+            "title": "Volumen Ml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nro_extraccion",
+          "volumen_ml",
+          "volumen_bajo",
+          "estado"
+        ],
+        "title": "MuestraEstudio",
+        "type": "object"
+      },
       "MuestraSalida": {
         "properties": {
           "centro": {
@@ -1721,6 +1958,11 @@
             "title": "Tomada At",
             "type": "string"
           },
+          "volumen_bajo": {
+            "description": "Menos de 2 ml: sigue su curso, pero puede llegar mal a Corea",
+            "title": "Volumen Bajo",
+            "type": "boolean"
+          },
           "volumen_ml": {
             "title": "Volumen Ml",
             "type": "string"
@@ -1733,6 +1975,7 @@
           "paciente",
           "nro_extraccion",
           "volumen_ml",
+          "volumen_bajo",
           "estado",
           "centro",
           "tomada_at",
@@ -1851,6 +2094,18 @@
             "title": "Email",
             "type": "string"
           },
+          "familia_codigo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Número de familia de otro Paciente (FAM-000123) para vincularlo. Vacío: familia nueva.",
+            "title": "Familia Codigo"
+          },
           "familiares": {
             "items": {
               "$ref": "#/components/schemas/FamiliarEntrada"
@@ -1961,12 +2216,35 @@
             "title": "Estudios",
             "type": "array"
           },
+          "familia_codigo": {
+            "title": "Familia Codigo",
+            "type": "string"
+          },
           "familiares": {
             "items": {
               "$ref": "#/components/schemas/FamiliarSalida"
             },
             "title": "Familiares",
             "type": "array"
+          },
+          "familiograma_advertencias": {
+            "items": {
+              "$ref": "#/components/schemas/AdvertenciaSalida"
+            },
+            "title": "Familiograma Advertencias",
+            "type": "array"
+          },
+          "familiograma_mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "image/svg+xml, o application/pdf si es anterior a la API",
+            "title": "Familiograma Mime"
           },
           "familiograma_url": {
             "anyOf": [
@@ -2032,6 +2310,7 @@
         },
         "required": [
           "id",
+          "familia_codigo",
           "dni",
           "nombre",
           "apellido",
@@ -2046,6 +2325,8 @@
           "diagnosticos",
           "familiares",
           "familiograma_url",
+          "familiograma_mime",
+          "familiograma_advertencias",
           "estudios"
         ],
         "title": "PacienteFicha",
@@ -2542,8 +2823,11 @@
             "title": "Detalle"
           },
           "motivo": {
-            "const": "DESNATURALIZADA",
             "default": "DESNATURALIZADA",
+            "enum": [
+              "DESNATURALIZADA",
+              "MALA_CALIDAD"
+            ],
             "title": "Motivo",
             "type": "string"
           }
@@ -3114,6 +3398,19 @@
           "codigo"
         ],
         "title": "VerificarEntrada",
+        "type": "object"
+      },
+      "VincularFamiliaEntrada": {
+        "properties": {
+          "familia_codigo": {
+            "title": "Familia Codigo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "familia_codigo"
+        ],
+        "title": "VincularFamiliaEntrada",
         "type": "object"
       }
     },
@@ -3705,6 +4002,7 @@
     },
     "/administrativo/estudios/{estudio_id}/reextraccion": {
       "post": {
+        "description": "ADN desnaturalizado o Muestra de mala calidad (la de < 2 ml ya no vuelve sola, SUPUESTO S42).",
         "operationId": "reextraccion_administrativo_estudios__estudio_id__reextraccion_post",
         "parameters": [
           {
@@ -6829,6 +7127,85 @@
         ]
       }
     },
+    "/medico/familias/{familia_codigo}": {
+      "get": {
+        "description": "Pacientes de la familia, sus Estudios y resultados, y los familiares declarados. Sólo si algún\nmiembro está a cargo del Médico. La consulta queda en la auditoría.",
+        "operationId": "historial_familia_medico_familias__familia_codigo__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "familia_codigo",
+            "required": true,
+            "schema": {
+              "pattern": "^FAM-\\d{6}$",
+              "title": "Familia Codigo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorialFamilia"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Historial de la familia",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
     "/medico/obras-sociales": {
       "get": {
         "operationId": "obras_sociales_medico_obras_sociales_get",
@@ -7134,8 +7511,97 @@
         ]
       }
     },
+    "/medico/pacientes/{paciente_id}/familia": {
+      "put": {
+        "description": "Une al Paciente a la familia de otro Paciente con su número (FAM-000123).",
+        "operationId": "vincular_familia_medico_pacientes__paciente_id__familia_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paciente_id",
+            "required": true,
+            "schema": {
+              "title": "Paciente Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VincularFamiliaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Vincular a una familia",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
     "/medico/pacientes/{paciente_id}/familiograma": {
       "post": {
+        "description": "Agrega familiares (si llegan) y genera de nuevo la imagen con el árbol completo.",
         "operationId": "familiograma_medico_pacientes__paciente_id__familiograma_post",
         "parameters": [
           {

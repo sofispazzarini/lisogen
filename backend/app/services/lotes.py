@@ -14,7 +14,6 @@ from app.domain.enums import (
     EstadoEstudio,
     EstadoLote,
     EstadoMuestra,
-    MotivoReextraccion,
     RolUsuario,
     TipoArchivo,
 )
@@ -28,13 +27,12 @@ from app.models import (
     Muestra,
     OrdenDelDiaParada,
     Patologia,
-    SolicitudReextraccion,
     Usuario,
 )
 from app.schemas.roles import LlegadaSalida, LoteSalida
 from app.services.comun import ahora, feriados, guardar_archivo, notificar, siguiente_codigo, url_archivo
 from app.services.logistica import hoy, orden_de
-from app.services.transiciones import transicionar, volver_a_habilitante
+from app.services.transiciones import transicionar
 
 
 async def _lote_en_formacion(session: AsyncSession) -> Lote:
@@ -128,8 +126,9 @@ async def sellar(session: AsyncSession, ints: Integraciones, lote: Lote) -> None
 async def confirmar_llegada(
     session: AsyncSession, ints: Integraciones, usuario: Usuario, fecha: date | None = None
 ) -> LlegadaSalida:
-    """E25: las Muestras de < 2 ml no entran al Lote y piden nueva extracción; el resto entra al Lote
-    en formación, que se sella con 10 Muestras o con un Urgente (el excedente va al siguiente)."""
+    """E25: las Muestras entran al Lote en formación, que se sella con 10 Muestras o con un Urgente (el
+    excedente va al siguiente). Las de < 2 ml entran igual y se informan en `volumen_bajo` (SUPUESTO S42):
+    si llegan mal a Corea, el Administrativo pide la nueva extracción (E22)."""
     orden = await orden_de(session, usuario, fecha or hoy())
     if orden.llegada_lab_at is not None:
         raise Conflicto("LLEGADA_CONFIRMADA", "Ya confirmaste la llegada de hoy.")
@@ -148,7 +147,7 @@ async def confirmar_llegada(
         raise ErrorNegocio("SIN_MUESTRAS_EN_CAMINO", "No llevás Muestras recolectadas para entregar.")
     momento = ahora()
     orden.llegada_lab_at = momento
-    insuficientes: list[str] = []
+    volumen_bajo: list[str] = []
     para_lote: list[MuestraParaLote] = []
     estudios: dict[int, Estudio] = {}
     for m in muestras:
@@ -156,25 +155,8 @@ async def confirmar_llegada(
         estudio = await session.get(Estudio, m.estudio_id)
         assert estudio is not None
         estudios[m.id] = estudio
-        if not volumen_suficiente(m.volumen_ml):
-            m.estado = EstadoMuestra.VOLUMEN_INSUFICIENTE
-            session.add(
-                SolicitudReextraccion(
-                    estudio_id=estudio.id,
-                    muestra_id=m.id,
-                    motivo=MotivoReextraccion.VOLUMEN_INSUFICIENTE,
-                    solicitado_por=None,
-                )
-            )
-            await volver_a_habilitante(
-                session,
-                estudio,
-                None,
-                f"La Muestra llegó con {m.volumen_ml} ml (mínimo 2 ml). "
-                "Sacá un nuevo Turno: la extracción no tiene costo.",
-            )
-            insuficientes.append(estudio.codigo)
-            continue
+        if not volumen_suficiente(m.volumen_ml):  # entra igual: sólo queda el aviso (SUPUESTO S42)
+            volumen_bajo.append(estudio.codigo)
         m.estado = EstadoMuestra.EN_LAB_CENTRAL
         await transicionar(
             session,
@@ -204,7 +186,7 @@ async def confirmar_llegada(
                 abierto = lote
     return LlegadaSalida(
         recibidas=len(muestras),
-        volumen_insuficiente=insuficientes,
+        volumen_bajo=volumen_bajo,
         lotes_sellados=sellados,
         lote_en_formacion=abierto.codigo if abierto else None,
     )
@@ -232,6 +214,7 @@ async def _salida(session: AsyncSession, ints: Integraciones, lote: Lote) -> Lot
         sellado_at=lote.sellado_at,
         retiro_programado_at=lote.retiro_programado_at,
         fedex_confirmado_at=lote.fedex_confirmado_at,
+        seguimiento_url=lote.fedex_url,
         csv_url=await url_archivo(session, ints, lote.csv_ministerio_id),
         autorizacion_url=await url_archivo(session, ints, lote.autorizacion_ministerio_id),
     )
@@ -244,34 +227,35 @@ async def listar(session: AsyncSession, ints: Integraciones) -> list[LoteSalida]
     return [await _salida(session, ints, lote) for lote in lotes]
 
 
-def url_webhook(lote: Lote) -> str:
-    """URL que FedEx usa para confirmar el retiro. Lleva un token HMAC: no es adivinable y no tiene
-    datos personales."""
-    base = get_settings().api_public_url.rstrip("/")
-    return f"{base}/integraciones/fedex/lotes/{lote.id}/{security.token_webhook('lote', lote.id)}"
-
-
 async def programar_retiro(
     session: AsyncSession, ints: Integraciones, lote_id: int, momento: datetime
 ) -> LoteSalida:
-    """E20 ep. 1–3: envía a FedEx día, hora y URL del Lote. L–V 9 a 18 sin feriados, también con Urgentes."""
+    """E20 ep. 1–3: envía a FedEx día, hora y lugar. L–V 9 a 18 sin feriados, también con Urgentes.
+    FedEx no permite cancelar ni modificar un retiro, así que no se reprograma (DECISIONES T26)."""
     lote = await session.get(Lote, lote_id, with_for_update=True)
     if lote is None:
         raise NoEncontrado("Lote")
     if lote.estado != EstadoLote.EN_ESPERA_RETIRO:
         raise Conflicto("LOTE_NO_SELLADO", "Sólo se programa el retiro de un Lote En Espera de Retiro.")
+    if lote.retiro_programado_at is not None:
+        raise Conflicto("RETIRO_YA_PROGRAMADO", "El retiro de este Lote ya está programado con FedEx.")
     dia = momento.astimezone(TZ_AR).date()
     validar_horario_retiro(momento, await feriados(session, dia, dia), ahora())
-    lote.fedex_url = url_webhook(lote)
-    await ints.fedex.programar_retiro(fecha_hora=momento, url_lote=lote.fedex_url)
+    retiro = await ints.fedex.programar_retiro(fecha_hora=momento, lugar=get_settings().fedex_lugar_retiro)
+    lote.fedex_retiro_id, lote.fedex_url = retiro.id, retiro.url_seguimiento
     lote.retiro_programado_at = momento
     return await _salida(session, ints, lote)
 
 
 async def confirmar_retiro_fedex(session: AsyncSession, lote_id: int, token: str) -> None:
-    """E20 ep. 4–5: FedEx confirma el retiro en la URL; el Lote y sus Muestras viajan a Corea. Idempotente."""
+    """Webhook del modo mock: valida el token y registra el retiro."""
     if not security.verificar_token_webhook("lote", lote_id, token):
         raise NoEncontrado("Lote")
+    await registrar_retiro(session, lote_id)
+
+
+async def registrar_retiro(session: AsyncSession, lote_id: int) -> None:
+    """E20 ep. 4–5: FedEx retiró el Lote; el Lote y sus Muestras viajan a Corea. Idempotente."""
     lote = await session.get(Lote, lote_id, with_for_update=True)
     if lote is None:
         raise NoEncontrado("Lote")
