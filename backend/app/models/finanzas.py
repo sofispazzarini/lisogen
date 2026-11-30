@@ -1,7 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Integer, Numeric, SmallInteger, func
+from sqlalchemy import ForeignKey, Integer, Numeric, SmallInteger, false, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.enums import ConceptoMov, EstadoReaut, ModalidadPago, ResultadoOS
@@ -29,7 +30,7 @@ class Presupuesto(Base):
 
 
 class Pago(Base):
-    """Pago simulado. `anulado_at` lo agrega la migración 0002 (DECISIONES D1)."""
+    """Pago confirmado. La columna histórica referencia_sim guarda la referencia del medio usado."""
 
     __tablename__ = "pago"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -39,6 +40,27 @@ class Pago(Base):
     pagado_por: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     anulado_at: Mapped[datetime | None]
+
+
+class IntentoMercadoPago(Base):
+    __tablename__ = "intento_mercadopago"
+
+    referencia: Mapped[str] = mapped_column(primary_key=True)
+    presupuesto_id: Mapped[int] = mapped_column(ForeignKey("presupuesto.id"))
+    solicitado_por: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
+    monto_usd: Mapped[Decimal]
+    monto_ars: Mapped[Decimal] = mapped_column(Numeric(16, 2))
+    cotizacion: Mapped[Decimal] = mapped_column(Numeric(14, 6))
+    fuente_cotizacion: Mapped[str]
+    fecha_cotizacion: Mapped[datetime | None]
+    solicitud: Mapped[dict[str, object]] = mapped_column(JSONB)
+    estado: Mapped[str] = mapped_column(default="pendiente")
+    orden_id: Mapped[str | None] = mapped_column(unique=True)
+    checkout_url: Mapped[str | None]
+    pago_id: Mapped[int | None] = mapped_column(ForeignKey("pago.id"), unique=True)
+    creado_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    cancelacion_rechazada: Mapped[bool] = mapped_column(server_default=false())
+    envio_reintentar_at: Mapped[datetime | None]
 
 
 class MovimientoFinanciero(Base):

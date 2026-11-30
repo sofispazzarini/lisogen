@@ -26,6 +26,7 @@ from app.models import (
     Cupon,
     Estudio,
     EstudioGen,
+    IntentoMercadoPago,
     MovimientoFinanciero,
     ObraSocial,
     Paciente,
@@ -362,15 +363,42 @@ async def solicitar_reautorizacion(
 
 async def pagar(session: AsyncSession, usuario: Usuario, estudio: Estudio) -> Pago:
     """Pago simulado en un solo pago; registra el movimiento financiero y habilita Sacar Turno."""
+    await session.refresh(estudio, with_for_update=True)
     if estudio.estado != EstadoEstudio.POR_PAGAR:
         raise Conflicto("ESTUDIO_NO_POR_PAGAR", "El Estudio no tiene un Presupuesto pendiente de pago.")
     p = await presupuesto_de(session, estudio)
+    await exigir_sin_checkout(session, p.id)
+    referencia = f"SIM-{uuid.uuid4().hex[:12].upper()}"
+    return await registrar_pago(session, usuario, estudio, p, referencia, f"Pago simulado {referencia}")
+
+
+async def intento_mp_pendiente(session: AsyncSession, presupuesto_id: int) -> IntentoMercadoPago | None:
+    return await session.scalar(
+        select(IntentoMercadoPago)
+        .where(
+            IntentoMercadoPago.presupuesto_id == presupuesto_id, IntentoMercadoPago.estado == "pendiente"
+        )
+        .execution_options(populate_existing=True)
+    )
+
+
+async def exigir_sin_checkout(session: AsyncSession, presupuesto_id: int) -> None:
+    if await intento_mp_pendiente(session, presupuesto_id) is not None:
+        raise Conflicto(
+            "MERCADOPAGO_PENDIENTE", "Verificá el pago pendiente de Mercado Pago antes de continuar."
+        )
+
+
+async def registrar_pago(
+    session: AsyncSession, usuario: Usuario, estudio: Estudio, p: Presupuesto, referencia: str, motivo: str
+) -> Pago:
+    """El llamador tiene el lock del Estudio y ya verificó que el medio permite registrar el pago."""
     if await pago_vigente(session, p.id) is not None:
         raise Conflicto("PRESUPUESTO_PAGADO", "El Presupuesto ya está pagado.")
     pago = Pago(
         presupuesto_id=p.id,
         monto_usd=p.monto_a_pagar_usd,
-        referencia_sim=f"SIM-{uuid.uuid4().hex[:12].upper()}",
+        referencia_sim=referencia,
         pagado_por=usuario.id,
     )
     session.add(pago)
@@ -383,9 +411,7 @@ async def pagar(session: AsyncSession, usuario: Usuario, estudio: Estudio) -> Pa
             pago_id=pago.id,
         )
     )
-    await transicionar(
-        session, estudio, EstadoEstudio.PAGADO, usuario, f"Pago simulado {pago.referencia_sim}"
-    )
+    await transicionar(session, estudio, EstadoEstudio.PAGADO, usuario, motivo)
     return pago
 
 

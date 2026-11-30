@@ -237,6 +237,20 @@
         "title": "CambioPasswordEntrada",
         "type": "object"
       },
+      "CancelarMercadoPago": {
+        "properties": {
+          "intento_referencia": {
+            "format": "uuid",
+            "title": "Intento Referencia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intento_referencia"
+        ],
+        "title": "CancelarMercadoPago",
+        "type": "object"
+      },
       "CentroSalida": {
         "properties": {
           "direccion": {
@@ -396,6 +410,51 @@
         ],
         "title": "ConceptoMov",
         "type": "string"
+      },
+      "CotizacionMercadoPago": {
+        "properties": {
+          "ars_por_usd": {
+            "title": "Ars Por Usd",
+            "type": "string"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "fuente": {
+            "enum": [
+              "dolarapi",
+              "respaldo"
+            ],
+            "title": "Fuente",
+            "type": "string"
+          },
+          "monto_ars": {
+            "title": "Monto Ars",
+            "type": "string"
+          },
+          "monto_usd": {
+            "title": "Monto Usd",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monto_usd",
+          "monto_ars",
+          "ars_por_usd",
+          "fuente",
+          "fecha"
+        ],
+        "title": "CotizacionMercadoPago",
+        "type": "object"
       },
       "CuponSalida": {
         "properties": {
@@ -606,6 +665,73 @@
         ],
         "title": "EstadoLote",
         "type": "string"
+      },
+      "EstadoMercadoPago": {
+        "properties": {
+          "cancelacion_rechazada": {
+            "default": false,
+            "title": "Cancelacion Rechazada",
+            "type": "boolean"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "cotizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CotizacionMercadoPago"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cotizacion_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cotizacion Token"
+          },
+          "estado": {
+            "enum": [
+              "no_disponible",
+              "disponible",
+              "pendiente",
+              "acreditado"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "intento_referencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intento Referencia"
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "EstadoMercadoPago",
+        "type": "object"
       },
       "EstadoMuestra": {
         "enum": [
@@ -1422,6 +1548,24 @@
           "estado"
         ],
         "title": "IngresoSalida",
+        "type": "object"
+      },
+      "InicioMercadoPago": {
+        "properties": {
+          "cotizacion_token": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cotizacion Token"
+          }
+        },
+        "title": "InicioMercadoPago",
         "type": "object"
       },
       "LadoFamiliar": {
@@ -6327,6 +6471,100 @@
         ]
       }
     },
+    "/integraciones/mercadopago/orders": {
+      "post": {
+        "operationId": "mercadopago_orders_integraciones_mercadopago_orders_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "data.id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Data.Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-signature",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-request-id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Request-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Notificación orders_v2 de Mercado Pago (prueba)",
+        "tags": [
+          "integraciones"
+        ]
+      }
+    },
     "/medico/cupones": {
       "get": {
         "operationId": "mis_cupones_medico_cupones_get",
@@ -8289,6 +8527,362 @@
           }
         ],
         "summary": "Aplicar Cupón (E9)",
+        "tags": [
+          "paciente"
+        ]
+      }
+    },
+    "/paciente/estudios/{estudio_id}/mercadopago": {
+      "get": {
+        "operationId": "estado_mercadopago_paciente_estudios__estudio_id__mercadopago_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "estudio_id",
+            "required": true,
+            "schema": {
+              "title": "Estudio Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoMercadoPago"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estado Mercadopago",
+        "tags": [
+          "paciente"
+        ]
+      },
+      "post": {
+        "operationId": "iniciar_mercadopago_paciente_estudios__estudio_id__mercadopago_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "estudio_id",
+            "required": true,
+            "schema": {
+              "title": "Estudio Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioMercadoPago"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoMercadoPago"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Iniciar Mercadopago",
+        "tags": [
+          "paciente"
+        ]
+      }
+    },
+    "/paciente/estudios/{estudio_id}/mercadopago/cancelar": {
+      "post": {
+        "operationId": "cancelar_mercadopago_paciente_estudios__estudio_id__mercadopago_cancelar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "estudio_id",
+            "required": true,
+            "schema": {
+              "title": "Estudio Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelarMercadoPago"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoMercadoPago"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancelar Mercadopago",
+        "tags": [
+          "paciente"
+        ]
+      }
+    },
+    "/paciente/estudios/{estudio_id}/mercadopago/verificar": {
+      "post": {
+        "operationId": "verificar_mercadopago_paciente_estudios__estudio_id__mercadopago_verificar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "estudio_id",
+            "required": true,
+            "schema": {
+              "title": "Estudio Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoMercadoPago"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verificar Mercadopago",
         "tags": [
           "paciente"
         ]

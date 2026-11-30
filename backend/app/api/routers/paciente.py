@@ -21,8 +21,9 @@ from app.schemas.comun import (
     ResultadoSalida,
     TurnoSalida,
 )
+from app.schemas.pagos import CancelarMercadoPago, EstadoMercadoPago, InicioMercadoPago
 from app.schemas.roles import AgendaDia, ChatEntrada, ChatMensajeSalida, CuponSalida, PagoSalida, TurnoEntrada
-from app.services import chatbot, consultas, cupones, finanzas, resultados, turnos
+from app.services import chatbot, consultas, cupones, finanzas, pagos_mercadopago, resultados, turnos
 from app.services.estudios import estudio_del_paciente
 
 router = APIRouter(
@@ -110,6 +111,50 @@ async def pagar(estudio_id: int, usuario: PacienteU, session: Sesion) -> PagoSal
     estudio = await estudio_del_paciente(session, usuario, estudio_id)
     pago = await finanzas.pagar(session, usuario, estudio)
     return PagoSalida(referencia=pago.referencia_sim, monto_usd=pago.monto_usd)
+
+
+@router.get("/estudios/{estudio_id}/mercadopago", response_model=EstadoMercadoPago)
+async def estado_mercadopago(estudio_id: int, usuario: PacienteU, session: Sesion) -> EstadoMercadoPago:
+    estudio = await estudio_del_paciente(session, usuario, estudio_id)
+    return await pagos_mercadopago.estado(session, estudio)
+
+
+@router.post(
+    "/estudios/{estudio_id}/mercadopago", response_model=EstadoMercadoPago, responses={502: {"model": Error}}
+)
+async def iniciar_mercadopago(
+    estudio_id: int,
+    usuario: PacienteU,
+    session: Sesion,
+    datos: InicioMercadoPago,
+) -> EstadoMercadoPago:
+    estudio = await estudio_del_paciente(session, usuario, estudio_id)
+    return await pagos_mercadopago.iniciar(session, estudio, usuario, datos.cotizacion_token)
+
+
+@router.post(
+    "/estudios/{estudio_id}/mercadopago/verificar",
+    response_model=EstadoMercadoPago,
+    responses={502: {"model": Error}},
+)
+async def verificar_mercadopago(estudio_id: int, usuario: PacienteU, session: Sesion) -> EstadoMercadoPago:
+    estudio = await estudio_del_paciente(session, usuario, estudio_id)
+    return await pagos_mercadopago.verificar(session, estudio)
+
+
+@router.post(
+    "/estudios/{estudio_id}/mercadopago/cancelar",
+    response_model=EstadoMercadoPago,
+    responses={502: {"model": Error}},
+)
+async def cancelar_mercadopago(
+    estudio_id: int,
+    usuario: PacienteU,
+    session: Sesion,
+    datos: CancelarMercadoPago,
+) -> EstadoMercadoPago:
+    estudio = await estudio_del_paciente(session, usuario, estudio_id)
+    return await pagos_mercadopago.cancelar(session, estudio, str(datos.intento_referencia))
 
 
 # --- E10 Reautorización -----------------------------------------------------------------------
