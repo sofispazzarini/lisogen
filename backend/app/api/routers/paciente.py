@@ -1,5 +1,6 @@
 """`/paciente`: E8 Pagar Presupuesto, E9 Aplicar Cupón, E10 Solicitar reautorización, E11 Sacar Turno,
-E12 Cancelar Turno, E14 Consultar Chatbot. Un Paciente sólo ve sus Estudios."""
+E12 Cancelar Turno, E14 Consultar Chatbot, S43 Compartir la historia clínica con otro Médico.
+Un Paciente sólo ve sus Estudios."""
 
 from datetime import date
 from typing import Annotated
@@ -21,8 +22,18 @@ from app.schemas.comun import (
     ResultadoSalida,
     TurnoSalida,
 )
-from app.schemas.roles import AgendaDia, ChatEntrada, ChatMensajeSalida, CuponSalida, PagoSalida, TurnoEntrada
-from app.services import chatbot, consultas, cupones, finanzas, resultados, turnos
+from app.schemas.roles import (
+    AccesoEntrada,
+    AccesoSalida,
+    AgendaDia,
+    ChatEntrada,
+    ChatMensajeSalida,
+    CuponSalida,
+    MedicoOpcion,
+    PagoSalida,
+    TurnoEntrada,
+)
+from app.services import accesos, chatbot, consultas, cupones, finanzas, resultados, turnos
 from app.services.estudios import estudio_del_paciente
 
 router = APIRouter(
@@ -191,3 +202,40 @@ async def resultado(
     """Cada lectura queda auditada. El PDF se descarga con una URL firmada de corta duración."""
     estudio = await estudio_del_paciente(session, usuario, estudio_id)
     return await resultados.resultado(session, ints, usuario, estudio, ip_cliente(request))
+
+
+# --- S43 Compartir la historia clínica con otro Médico ----------------------------------------
+
+
+@router.get("/medicos", response_model=list[MedicoOpcion], summary="Médicos a quienes dar acceso (S43)")
+async def medicos_para_compartir(
+    usuario: PacienteU, session: Sesion, q: Annotated[str | None, Query(max_length=60)] = None
+) -> list[MedicoOpcion]:
+    """Lista de Médicos, con búsqueda por nombre, apellido o matrícula. No incluye a los que ya ven tu
+    historia clínica."""
+    return await accesos.medicos_disponibles(session, await _paciente(session, usuario), q)
+
+
+@router.get("/accesos", response_model=list[AccesoSalida], summary="Médicos con acceso a mi historia (S43)")
+async def mis_accesos(usuario: PacienteU, session: Sesion) -> list[AccesoSalida]:
+    return await accesos.listar_accesos(session, await _paciente(session, usuario))
+
+
+@router.post(
+    "/accesos",
+    response_model=AccesoSalida,
+    status_code=status.HTTP_201_CREATED,
+    summary="Dar acceso a mi historia clínica a un Médico (S43)",
+)
+async def dar_acceso(
+    datos: AccesoEntrada, usuario: PacienteU, session: Sesion, request: Request
+) -> AccesoSalida:
+    """El Médico ve el resumen de tu historia clínica y tus síntomas, sólo lectura, hasta que lo revoques."""
+    paciente = await _paciente(session, usuario)
+    return await accesos.otorgar(session, paciente, datos.medico_id, ip_cliente(request))
+
+
+@router.delete("/accesos/{acceso_id}", response_model=Ok, summary="Quitar el acceso a un Médico (S43)")
+async def quitar_acceso(acceso_id: int, usuario: PacienteU, session: Sesion, request: Request) -> Ok:
+    await accesos.revocar(session, await _paciente(session, usuario), acceso_id, ip_cliente(request))
+    return Ok()

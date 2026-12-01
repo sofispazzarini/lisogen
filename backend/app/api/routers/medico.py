@@ -1,6 +1,7 @@
 """`/medico`: E2 Dar de alta Paciente, E3 Cargar Familiograma, E4 Dar de alta Estudio,
-E5 Asignar Cupón a Paciente, E6 Solicitar Reanálisis e historial de la familia. Un Médico sólo ve a sus
-Pacientes y Estudios (y el historial de las familias de sus Pacientes, SUPUESTO S41)."""
+E5 Asignar Cupón a Paciente, E6 Solicitar Reanálisis e historial de la familia, S43 historias clínicas que
+le compartieron otros Pacientes. Un Médico sólo ve a sus Pacientes y Estudios (y el historial de las
+familias de sus Pacientes, SUPUESTO S41); de los demás, sólo lo que el Paciente le compartió."""
 
 from typing import Annotated
 
@@ -19,6 +20,8 @@ from app.schemas.roles import (
     EstudioAlta,
     FamiliogramaEntrada,
     GenesSugeridos,
+    HistoriaCompartida,
+    HistoriaCompartidaResumen,
     HistorialFamilia,
     PacienteAlta,
     PacienteFicha,
@@ -27,7 +30,7 @@ from app.schemas.roles import (
     ReanalisisEntrada,
     VincularFamiliaEntrada,
 )
-from app.services import consultas, cupones, estudios, pacientes, patologias, resultados, snomed
+from app.services import accesos, consultas, cupones, estudios, pacientes, patologias, resultados, snomed
 from app.services.comun import auditar
 
 router = APIRouter(
@@ -151,6 +154,30 @@ async def historial_familia(
     """Pacientes de la familia, sus Estudios y resultados, y los familiares declarados. Sólo si algún
     miembro está a cargo del Médico. La consulta queda en la auditoría."""
     return await pacientes.historial_familia(session, medico, familia_codigo, ip_cliente(request))
+
+
+# --- Historias clínicas que me compartieron (S43) ----------------------------------------------
+
+
+@router.get(
+    "/historias-compartidas",
+    response_model=list[HistoriaCompartidaResumen],
+    summary="Historias clínicas que me compartieron (S43)",
+)
+async def historias_compartidas(medico: Medico, session: Sesion) -> list[HistoriaCompartidaResumen]:
+    return await accesos.compartidas(session, medico)
+
+
+@router.get(
+    "/historias-compartidas/{paciente_id}",
+    response_model=HistoriaCompartida,
+    summary="Ver una historia clínica compartida (S43)",
+)
+async def ver_historia_compartida(
+    paciente_id: int, medico: Medico, session: Sesion, request: Request
+) -> HistoriaCompartida:
+    """Resumen de historia clínica y síntomas, sólo lectura y sólo con un permiso vigente. Queda auditado."""
+    return await accesos.ver_compartida(session, medico, paciente_id, ip_cliente(request))
 
 
 # --- Estudios (E4, E6) ------------------------------------------------------------------------

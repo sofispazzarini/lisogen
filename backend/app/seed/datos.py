@@ -248,6 +248,20 @@ USUARIOS: Final = [
 ]
 
 
+# Segundo Médico Tratante: sin pacientes ni estudios propios, sirve para probar "Compartir historia".
+USUARIOS_EXTRA: Final = [
+    UsuarioDemo(
+        RolUsuario.MEDICO_TRATANTE,
+        f"medico2@{DOMINIO_DEMO}",
+        "Santiago",
+        "Roldán",
+        "+54 11 4555-0107",
+        matricula="MN 130456",
+        especialidades=("Pediatría",),
+    ),
+]
+
+
 @dataclass(frozen=True)
 class PacienteDemo:
     dni: str

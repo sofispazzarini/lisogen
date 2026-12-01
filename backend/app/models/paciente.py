@@ -55,6 +55,17 @@ class DiagnosticoPresuntivo(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class AccesoHistoria(Base):
+    """Permiso de lectura que el Paciente le da a un Médico sobre su historia clínica (migración 0007)."""
+
+    __tablename__ = "acceso_historia"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    paciente_id: Mapped[int] = mapped_column(ForeignKey("paciente.id", ondelete="CASCADE"))
+    medico_id: Mapped[int] = mapped_column(ForeignKey("profesional_medico.usuario_id", ondelete="CASCADE"))
+    otorgado_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    revocado_at: Mapped[datetime | None]
+
+
 class Familiar(Base):
     __tablename__ = "familiar"
     id: Mapped[int] = mapped_column(primary_key=True)

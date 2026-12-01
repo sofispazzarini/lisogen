@@ -1,6 +1,7 @@
 """La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1), la
 0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
-(D2), la 0005 el id del retiro de FedEx (D3) y la 0006 el número de familia y la mala calidad (D4).
+(D2), la 0005 el id del retiro de FedEx (D3), la 0006 el número de familia y la mala calidad (D4) y la 0007
+el acceso a la historia clínica (D5).
 Cada test sube a head y baja hasta su revisión, así no depende del orden en que corren."""
 
 import os
@@ -174,7 +175,7 @@ def test_migracion_0006_familia_y_mala_calidad_ida_y_vuelta(bases: tuple[str, st
             "SELECT '30111222', 'A', 'B', '1990-01-01', '111111', 'a@test.com.ar', false, 'r', id "
             "FROM usuario"
         )
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0006_familia_y_mala_calidad")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0006_familia_y_mala_calidad"
     assert _scalar(mig, "SELECT familia_codigo FROM paciente") == "FAM-000001"
     with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # los nuevos reciben el siguiente número
@@ -213,4 +214,24 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    assert set(Base.metadata.tables) == esperadas
+    # Tablas que crean las migraciones posteriores a schema.sql (0007: acceso_historia).
+    de_migraciones = {"acceso_historia"}
+    assert set(Base.metadata.tables) == esperadas | de_migraciones
+
+
+def test_migracion_0007_acceso_historia_ida_y_vuelta(bases: tuple[str, str]) -> None:
+    _, mig = bases
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0007_acceso_historia"
+    assert (
+        _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 1
+    )
+    indice = str(_scalar(mig, "SELECT indexdef FROM pg_indexes WHERE indexname='ux_acceso_historia_vigente'"))
+    assert "UNIQUE" in indice and "WHERE (revocado_at IS NULL)" in indice
+
+    command.downgrade(cfg, "0006_familia_y_mala_calidad")
+    assert (
+        _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 0
+    )
+    command.upgrade(cfg, "head")
