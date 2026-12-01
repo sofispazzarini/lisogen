@@ -655,6 +655,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integraciones/mercadopago/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notificación orders_v2 de Mercado Pago (prueba) */
+        post: operations["mercadopago_orders_integraciones_mercadopago_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medico/cupones": {
         parameters: {
             query?: never;
@@ -1148,6 +1165,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/paciente/estudios/{estudio_id}/mercadopago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado Mercadopago */
+        get: operations["estado_mercadopago_paciente_estudios__estudio_id__mercadopago_get"];
+        put?: never;
+        /** Iniciar Mercadopago */
+        post: operations["iniciar_mercadopago_paciente_estudios__estudio_id__mercadopago_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paciente/estudios/{estudio_id}/mercadopago/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar Mercadopago */
+        post: operations["cancelar_mercadopago_paciente_estudios__estudio_id__mercadopago_cancelar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paciente/estudios/{estudio_id}/mercadopago/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verificar Mercadopago */
+        post: operations["verificar_mercadopago_paciente_estudios__estudio_id__mercadopago_verificar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/paciente/estudios/{estudio_id}/pagar": {
         parameters: {
             query?: never;
@@ -1523,6 +1592,14 @@ export interface components {
             /** Password Nueva */
             password_nueva: string;
         };
+        /** CancelarMercadoPago */
+        CancelarMercadoPago: {
+            /**
+             * Intento Referencia
+             * Format: uuid
+             */
+            intento_referencia: string;
+        };
         /** CentroSalida */
         CentroSalida: {
             /** Direccion */
@@ -1584,6 +1661,22 @@ export interface components {
          * @enum {string}
          */
         ConceptoMov: "PAGO_PACIENTE" | "PAGO_OBRA_SOCIAL" | "PERDIDA_POR_INASISTENCIAS";
+        /** CotizacionMercadoPago */
+        CotizacionMercadoPago: {
+            /** Ars Por Usd */
+            ars_por_usd: string;
+            /** Fecha */
+            fecha: string | null;
+            /**
+             * Fuente
+             * @enum {string}
+             */
+            fuente: "dolarapi" | "respaldo";
+            /** Monto Ars */
+            monto_ars: string;
+            /** Monto Usd */
+            monto_usd: string;
+        };
         /** CuponSalida */
         CuponSalida: {
             /** Codigo */
@@ -1658,6 +1751,26 @@ export interface components {
          * @enum {string}
          */
         EstadoLote: "EN_FORMACION" | "EN_ESPERA_RETIRO" | "EN_VIAJE_COREA" | "RECIBIDO";
+        /** EstadoMercadoPago */
+        EstadoMercadoPago: {
+            /**
+             * Cancelacion Rechazada
+             * @default false
+             */
+            cancelacion_rechazada: boolean;
+            /** Checkout Url */
+            checkout_url?: string | null;
+            cotizacion?: components["schemas"]["CotizacionMercadoPago"] | null;
+            /** Cotizacion Token */
+            cotizacion_token?: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "no_disponible" | "disponible" | "pendiente" | "acreditado";
+            /** Intento Referencia */
+            intento_referencia?: string | null;
+        };
         /**
          * EstadoMuestra
          * @enum {string}
@@ -1912,6 +2025,11 @@ export interface components {
             /** Refresh Token */
             refresh_token?: string | null;
             usuario?: components["schemas"]["UsuarioSalida"] | null;
+        };
+        /** InicioMercadoPago */
+        InicioMercadoPago: {
+            /** Cotizacion Token */
+            cotizacion_token?: string | null;
         };
         /**
          * LadoFamiliar
@@ -4847,6 +4965,67 @@ export interface operations {
             };
         };
     };
+    mercadopago_orders_integraciones_mercadopago_orders_post: {
+        parameters: {
+            query?: {
+                "data.id"?: string;
+            };
+            header?: {
+                "x-signature"?: string;
+                "x-request-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     mis_cupones_medico_cupones_get: {
         parameters: {
             query?: never;
@@ -6329,6 +6508,273 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    estado_mercadopago_paciente_estudios__estudio_id__mercadopago_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                estudio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoMercadoPago"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    iniciar_mercadopago_paciente_estudios__estudio_id__mercadopago_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                estudio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InicioMercadoPago"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoMercadoPago"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelar_mercadopago_paciente_estudios__estudio_id__mercadopago_cancelar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                estudio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelarMercadoPago"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoMercadoPago"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    verificar_mercadopago_paciente_estudios__estudio_id__mercadopago_verificar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                estudio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoMercadoPago"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

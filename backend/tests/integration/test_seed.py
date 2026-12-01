@@ -40,10 +40,10 @@ async def test_seed_carga_catalogos_y_usuarios(session: AsyncSession) -> None:
     assert await _contar(session, Gen) == 10
     assert await _contar(session, PatologiaGen) == 5
     assert await _contar(session, SnomedConcepto) == len(datos.SNOMED)
-    assert await _contar(session, Usuario) == 6
+    assert await _contar(session, Usuario) == len(datos.USUARIOS) + len(datos.USUARIOS_EXTRA)
     roles = set(await session.scalars(select(Usuario.rol)))
     assert roles == set(RolUsuario)
-    assert await _contar(session, ProfesionalMedico) == 2
+    assert await _contar(session, ProfesionalMedico) == 3  # médico, médico 2 y gerente
     assert await _contar(session, Transportista) == 1
 
 
@@ -51,7 +51,7 @@ async def test_seed_es_recargable(session: AsyncSession) -> None:
     for _ in range(2):
         await vaciar(session)
         await cargar(session)
-    assert await _contar(session, Usuario) == 6
+    assert await _contar(session, Usuario) == len(datos.USUARIOS) + len(datos.USUARIOS_EXTRA)
     assert await session.scalar(select(func.min(Provincia.id))) == 1  # secuencias reiniciadas
 
 

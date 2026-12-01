@@ -56,7 +56,7 @@ class DiagnosticoPresuntivo(Base):
 
 
 class AccesoHistoria(Base):
-    """Permiso de lectura que el Paciente le da a un Médico sobre su historia clínica (migración 0007)."""
+    """Permiso de lectura que el Paciente le da a un Médico sobre su historia clínica (migración 0008)."""
 
     __tablename__ = "acceso_historia"
     id: Mapped[int] = mapped_column(primary_key=True)

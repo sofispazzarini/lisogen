@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, multipart, ok, sinSerializar } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import Estado from '@/components/Estado.vue'
@@ -9,14 +9,23 @@ import { usd } from '@/utils/formato'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const route = useRoute()
 const path = computed(() => ({ params: { path: { estudio_id: Number(props.id) } } }))
 
 const estudio = usarCarga(() => ok(api.GET('/paciente/estudios/{estudio_id}', path.value)))
 const { datos: misCupones } = usarCarga(() => ok(api.GET('/paciente/cupones')))
+const mp = usarCarga(async () => {
+  const respuesta = route.query.mercadopago
+    ? await ok(api.POST('/paciente/estudios/{estudio_id}/mercadopago/verificar', path.value))
+    : await ok(api.GET('/paciente/estudios/{estudio_id}/mercadopago', path.value))
+  if (route.query.mercadopago && respuesta.estado === 'acreditado') await estudio.recargar()
+  return respuesta
+})
 const p = computed(() => estudio.datos.value?.presupuesto ?? null)
 const puedePagar = computed(() => estudio.datos.value?.estado === 'POR_PAGAR' && p.value && !p.value.pagado)
+const mpPendiente = computed(() => mp.datos.value?.estado === 'pendiente')
 const admiteCupon = computed(
-  () => p.value && !p.value.cupon_codigo && p.value.modalidad !== 'OBRA_SOCIAL' && !p.value.pagado &&
+  () => p.value && !p.value.cupon_codigo && p.value.modalidad !== 'OBRA_SOCIAL' && !p.value.pagado && !mpPendiente.value &&
     ['POR_PAGAR', 'PENDIENTE_AUTORIZACION'].includes(estudio.datos.value?.estado ?? ''),
 )
 
@@ -41,6 +50,7 @@ async function aplicar(): Promise<void> {
     codigo.value = ''
     pdf.value = null
     await estudio.recargar()
+    await mp.recargar()
   }
 }
 
@@ -49,6 +59,51 @@ const pago = usarAccion()
 async function pagar(): Promise<void> {
   const r = await pago.ejecutar(() => ok(api.POST('/paciente/estudios/{estudio_id}/pagar', path.value)))
   if (r) await router.push(`/paciente/estudios/${props.id}?pagado=1`)
+  else await mp.recargar()
+}
+
+const accionMp = usarAccion()
+const mensajeCancelacion = ref('')
+const simulacionIntento = ref<string | null>(null)
+const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', currencyDisplay: 'code' })
+
+async function iniciarMp(): Promise<void> {
+  mensajeCancelacion.value = ''
+  const respuesta = await accionMp.ejecutar(() => ok(api.POST('/paciente/estudios/{estudio_id}/mercadopago', {
+    ...path.value, body: { cotizacion_token: mp.datos.value?.cotizacion_token },
+  })))
+  if (respuesta?.checkout_url) {
+    mp.datos.value = respuesta
+    window.location.assign(respuesta.checkout_url)
+    return
+  }
+  await mp.recargar()
+  if (mp.datos.value?.estado === 'acreditado') await estudio.recargar()
+}
+
+async function verificarMp(): Promise<void> {
+  mensajeCancelacion.value = ''
+  const respuesta = await accionMp.ejecutar(() => ok(api.POST('/paciente/estudios/{estudio_id}/mercadopago/verificar', path.value)))
+  if (respuesta) {
+    mp.datos.value = respuesta
+    if (respuesta.estado === 'acreditado') await estudio.recargar()
+  }
+}
+
+async function cancelarMp(): Promise<void> {
+  const intento = mp.datos.value?.intento_referencia
+  if (!intento) return
+  mensajeCancelacion.value = ''
+  const respuesta = await accionMp.ejecutar(() => ok(api.POST('/paciente/estudios/{estudio_id}/mercadopago/cancelar', {
+    ...path.value, body: { intento_referencia: intento },
+  })))
+  if (!respuesta) return
+  mp.datos.value = respuesta
+  if (respuesta.estado === 'acreditado') await estudio.recargar()
+  else if (respuesta.estado === 'pendiente' && !respuesta.cancelacion_rechazada) {
+    mensajeCancelacion.value = 'La cancelación sigue sin confirmarse. Usá Verificar estado para consultar si la orden se cerró.'
+  }
+  else if (respuesta.estado !== 'pendiente') mensajeCancelacion.value = 'Podés elegir otro medio de pago.'
 }
 </script>
 
@@ -57,7 +112,6 @@ async function pagar(): Promise<void> {
     <div class="encabezado">
       <div>
         <h1>Presupuesto</h1>
-        <p>E8 y E9. El pago es simulado y en un solo pago.</p>
       </div>
       <RouterLink :to="`/paciente/estudios/${id}`" class="boton">Volver al Estudio</RouterLink>
     </div>
@@ -99,12 +153,64 @@ async function pagar(): Promise<void> {
           <button class="boton" type="submit" :disabled="cupon.enCurso.value || (!codigo.trim() && !pdf)">Aplicar Cupón</button>
         </form>
 
-        <div v-if="puedePagar" class="tarjeta formulario">
+        <Alerta v-if="mp.datos.value?.estado === 'acreditado'" tipo="exito">Pago de prueba acreditado por Mercado Pago.</Alerta>
+        <div v-if="puedePagar || mpPendiente" class="tarjeta formulario">
+          <h2>Pagar presupuesto</h2>
           <Alerta v-if="pago.error.value" tipo="error">{{ pago.error.value }}</Alerta>
-          <button class="boton boton--primario" type="button" :disabled="pago.enCurso.value" @click="pagar">
-            Pagar {{ usd(p.monto_a_pagar_usd) }}
-          </button>
-          <small class="suave">Pago simulado: no se debita dinero real.</small>
+          <Alerta v-if="accionMp.error.value" tipo="error">{{ accionMp.error.value }}</Alerta>
+          <Alerta v-if="mensajeCancelacion" tipo="info">{{ mensajeCancelacion }}</Alerta>
+          <div v-if="mp.error.value" class="fila">
+            <Alerta tipo="error">{{ mp.error.value }}</Alerta>
+            <button class="boton" type="button" @click="mp.recargar">Actualizar opciones</button>
+          </div>
+          <template v-if="mpPendiente">
+            <Alerta v-if="mp.datos.value?.cancelacion_rechazada" tipo="error">
+              Mercado Pago rechazó la cancelación y la orden sigue pendiente. Si ya generaste un comprobante y querés cambiar de medio, dejalo sin pagar. Usá Verificar estado o pedí ayuda al laboratorio.
+            </Alerta>
+            <Alerta v-else tipo="info">
+              El pago con Mercado Pago sigue pendiente. Para cambiar de medio, primero cancelá la orden y verificá su estado.
+            </Alerta>
+            <p v-if="mp.datos.value?.cotizacion">{{ pesos.format(Number(mp.datos.value.cotizacion.monto_ars)) }}</p>
+            <div class="fila">
+              <template v-if="!mp.datos.value?.cancelacion_rechazada">
+                <a v-if="mp.datos.value?.checkout_url" class="boton" :href="mp.datos.value.checkout_url">Retomar checkout</a>
+                <button v-else class="boton" type="button" :disabled="accionMp.enCurso.value" @click="iniciarMp">Reintentar apertura</button>
+              </template>
+              <button class="boton" type="button" :disabled="accionMp.enCurso.value" @click="verificarMp">Verificar estado</button>
+              <button v-if="mp.datos.value?.intento_referencia && !mp.datos.value.cancelacion_rechazada" class="boton" type="button" :disabled="accionMp.enCurso.value" @click="cancelarMp">
+                Cancelar Mercado Pago y volver a las opciones de pago
+              </button>
+            </div>
+            <template v-if="puedePagar && mp.datos.value?.intento_referencia">
+              <button class="boton" type="button" @click="simulacionIntento = mp.datos.value?.intento_referencia ?? null">
+                Probar efectivo simulado de {{ usd(p.monto_a_pagar_usd) }}
+              </button>
+              <small class="suave">Esta prueba de pantalla deja el estudio Por pagar.</small>
+              <Alerta v-if="simulacionIntento === mp.datos.value.intento_referencia" tipo="info">
+                Simulación de {{ usd(p.monto_a_pagar_usd) }} completada. El estudio sigue Por pagar hasta que se confirme un pago.
+              </Alerta>
+            </template>
+          </template>
+          <template v-else-if="puedePagar">
+            <div class="fila">
+              <button class="boton" type="button" :disabled="pago.enCurso.value || accionMp.enCurso.value || mp.cargando.value" @click="pagar">
+                Simular pago en efectivo de {{ usd(p.monto_a_pagar_usd) }}
+              </button>
+              <button
+                v-if="mp.datos.value?.estado === 'disponible' && mp.datos.value.cotizacion"
+                class="boton boton--primario" type="button" :disabled="accionMp.enCurso.value || pago.enCurso.value || cupon.enCurso.value"
+                @click="iniciarMp"
+              >
+                Pagar {{ pesos.format(Number(mp.datos.value.cotizacion.monto_ars)) }} con Mercado Pago (prueba)
+              </button>
+            </div>
+            <small v-if="mp.datos.value?.cotizacion" class="suave">
+              {{ mp.datos.value.cotizacion.fuente === 'respaldo' ? 'Cotización de respaldo para la prueba' : 'Dólar oficial vendedor' }}
+              · {{ pesos.format(Number(mp.datos.value.cotizacion.ars_por_usd)) }} por USD.
+              Las cuotas disponibles se eligen en Mercado Pago.
+            </small>
+            <small class="suave">Los pagos de esta pantalla son de prueba.</small>
+          </template>
         </div>
       </template>
     </Estado>

@@ -4,15 +4,15 @@
   síntomas. El permiso dura hasta que el Paciente lo revoca (`revocado_at`); queda el historial de los
   otorgados. Sólo puede haber un permiso vigente por par Paciente-Médico.
 
-Revision ID: 0007_acceso_historia
-Revises: 0006_familia_y_mala_calidad
+Revision ID: 0008_acceso_historia
+Revises: 0007_merge_mp_development
 Create Date: 2026-11-28
 """
 
 from alembic import op
 
-revision = "0007_acceso_historia"
-down_revision = "0006_familia_y_mala_calidad"
+revision = "0008_acceso_historia"
+down_revision = "0007_merge_mp_development"
 branch_labels = None
 depends_on = None
 

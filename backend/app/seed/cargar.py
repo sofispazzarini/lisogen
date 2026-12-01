@@ -141,4 +141,3 @@ async def cargar(session: AsyncSession) -> None:
     await _catalogos(session)
     usuarios = await _usuarios(session)
     await _paciente_demo(session, usuarios)
-    
