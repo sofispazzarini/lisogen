@@ -54,6 +54,8 @@ export const routes: RouteRecordRaw[] = [
     { path: 'estudios/nuevo', name: 'medico-alta-estudio', component: v('medico/AltaEstudio') },
     { path: 'estudios/:id(\\d+)', name: 'medico-estudio', component: v('medico/DetalleEstudio'), props: true, meta: { titulo: 'Estudio' } },
     { path: 'cupones', name: 'medico-cupones', component: v('medico/MisCupones') },
+    { path: 'historias-compartidas', name: 'medico-historias-compartidas', component: v('medico/HistoriasCompartidas') },
+    { path: 'historias-compartidas/:id(\\d+)', name: 'medico-historia-compartida', component: v('medico/HistoriaCompartida'), props: true, meta: { titulo: 'Historia clínica compartida' } },
   ]),
 
   seccion('/paciente', 'PACIENTE', [
@@ -65,6 +67,7 @@ export const routes: RouteRecordRaw[] = [
     { path: 'estudios/:id(\\d+)/mi-turno', name: 'paciente-mi-turno', component: v('paciente/MiTurno'), props: true, meta: { titulo: 'Mi turno' } },
     { path: 'estudios/:id(\\d+)/resultado', name: 'paciente-resultado', component: v('paciente/Resultado'), props: true, meta: { titulo: 'Resultado' } },
     { path: 'chatbot', name: 'paciente-chatbot', component: v('paciente/Chatbot') },
+    { path: 'compartir-historia', name: 'paciente-compartir-historia', component: v('paciente/CompartirHistoria') },
   ]),
 
   seccion('/administrativo', 'ADMINISTRATIVO', [

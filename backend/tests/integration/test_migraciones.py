@@ -1,6 +1,7 @@
 """La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1), la
 0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
-(D2), la 0005 el id del retiro de FedEx (D3) y la 0006 el número de familia y la mala calidad (D4).
+(D2), la 0005 el id del retiro de FedEx (D3), la 0006 el número de familia y la mala calidad (D4), la 0007
+une las ramas de Mercado Pago y development, y la 0008 agrega el acceso a la historia clínica (D5).
 Cada prueba de migración usa una base propia. Las revisiones de cada rama se prueban por separado
 de la revisión que las une."""
 
@@ -212,7 +213,9 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    assert set(Base.metadata.tables) == esperadas | {"intento_mercadopago"}
+    # Tablas que crean migraciones posteriores a schema.sql (intento_mercadopago, acceso_historia).
+    de_migraciones = {"intento_mercadopago", "acceso_historia"}
+    assert set(Base.metadata.tables) == esperadas | de_migraciones
 
 
 def test_migracion_0004_intento_mercadopago_ida_y_vuelta(mig: str) -> None:
@@ -269,3 +272,20 @@ def test_migracion_0007_une_las_dos_ramas(mig: str, origen: str | None) -> None:
     indice = _scalar(mig, "SELECT to_regclass('public.ux_intento_mp_pendiente')::text")
     assert indice == "ux_intento_mp_pendiente"
     assert _scalar(mig, "SELECT 'MALA_CALIDAD' = ANY(enum_range(NULL::motivo_reextraccion)::text[])") is True
+
+
+def test_migracion_0008_acceso_historia_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0008_acceso_historia"
+    assert (
+        _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 1
+    )
+    indice = str(_scalar(mig, "SELECT indexdef FROM pg_indexes WHERE indexname='ux_acceso_historia_vigente'"))
+    assert "UNIQUE" in indice and "WHERE (revocado_at IS NULL)" in indice
+
+    command.downgrade(cfg, "0007_merge_mp_development")
+    assert (
+        _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 0
+    )
+    command.upgrade(cfg, "head")

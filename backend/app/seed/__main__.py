@@ -6,7 +6,7 @@ from app.config import get_settings
 from app.db import get_engine, get_sessionmaker
 from app.integrations.registro import Adaptadores, Integraciones
 from app.seed.cargar import cargar, vaciar
-from app.seed.datos import PASSWORD_DEMO, USUARIOS
+from app.seed.datos import PASSWORD_DEMO, USUARIOS, USUARIOS_EXTRA
 from app.seed.estudios import cargar_estudios
 
 
@@ -27,7 +27,7 @@ async def main() -> None:
         await cargar_estudios(session, Integraciones(session, Adaptadores(settings)))
     await get_engine().dispose()
     print("Seed cargado. Usuarios demo (contraseña " + PASSWORD_DEMO + "):")
-    for u in USUARIOS:
+    for u in [*USUARIOS, *USUARIOS_EXTRA]:
         print(f"  {u.rol.value:<16} {u.email}")
 
 

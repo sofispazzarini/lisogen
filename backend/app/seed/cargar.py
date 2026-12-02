@@ -78,7 +78,7 @@ async def _usuarios(session: AsyncSession) -> dict[RolUsuario, Usuario]:
     especialidades = {e.nombre: e.id for e in await session.scalars(select(Especialidad))}
     provincias = {p.nombre: p.id for p in await session.scalars(select(Provincia))}
     usuarios: dict[RolUsuario, Usuario] = {}
-    for d in datos.USUARIOS:
+    for d in [*datos.USUARIOS, *datos.USUARIOS_EXTRA]:
         u = Usuario(
             email=d.email,
             password_hash=password_hash,
@@ -98,7 +98,7 @@ async def _usuarios(session: AsyncSession) -> dict[RolUsuario, Usuario]:
             )
         if d.provincia:
             session.add(Transportista(usuario_id=u.id, provincia_id=provincias[d.provincia]))
-        usuarios[d.rol] = u
+        usuarios.setdefault(d.rol, u)
     await session.flush()
     return usuarios
 

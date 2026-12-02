@@ -32,6 +32,7 @@ from app.models import (
     Usuario,
 )
 from app.seed.cargar import cargar
+from app.seed.datos import USUARIOS
 from app.services.transiciones import registrar_alta, transicionar
 
 PASSWORD = "Clave-segura-2026"
@@ -129,9 +130,12 @@ def headers(u: Usuario) -> dict[str, str]:
 
 
 async def seed(session: AsyncSession) -> dict[RolUsuario, Usuario]:
-    """Carga el seed (catálogos, usuarios demo, Paciente demo) y devuelve un usuario por rol."""
+    """Carga el seed (catálogos, usuarios demo, Paciente demo) y devuelve un usuario por rol.
+
+    El segundo Médico demo (USUARIOS_EXTRA) no entra: el dict tiene un solo usuario por rol."""
     await cargar(session)
-    return {u.rol: u for u in await session.scalars(select(Usuario))}
+    emails = [d.email for d in USUARIOS]
+    return {u.rol: u for u in await session.scalars(select(Usuario).where(Usuario.email.in_(emails)))}
 
 
 CAMINO: list[tuple[EstadoEstudio, RolUsuario | None]] = [

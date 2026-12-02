@@ -454,3 +454,42 @@ class MedicoSalida(Esquema):
     nombre_completo: str
     matricula: str
     cupones_disponibles: int
+
+
+# --- Acceso a la historia clínica (S43) ----------------------------------------------------
+
+
+class MedicoOpcion(Esquema):
+    id: int
+    nombre_completo: str
+    matricula: str
+    especialidades: list[str]
+
+
+class AccesoEntrada(Esquema):
+    medico_id: int
+
+
+class AccesoSalida(Esquema):
+    id: int
+    medico_id: int
+    medico: str
+    matricula: str
+    otorgado_at: datetime
+
+
+class HistoriaCompartidaResumen(Esquema):
+    paciente_id: int
+    paciente: str
+    fecha_nacimiento: date
+    otorgado_at: datetime
+
+
+class HistoriaCompartida(Esquema):
+    paciente_id: int
+    nombre: str
+    apellido: str
+    fecha_nacimiento: date
+    resumen_historia_clinica: str
+    sintomas: list[Concepto]
+    otorgado_at: datetime

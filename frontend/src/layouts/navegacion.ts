@@ -28,6 +28,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       items: [
         { texto: 'Pacientes', ruta: '/medico/pacientes', escenarios: 'E2, E6' },
         { texto: 'Alta Paciente', ruta: '/medico/pacientes/nuevo', escenarios: 'E2, E3' },
+        { texto: 'Historias compartidas', ruta: '/medico/historias-compartidas', escenarios: 'S43' },
       ],
     },
     { nombre: 'Beneficios', items: [{ texto: 'Mis Cupones', ruta: '/medico/cupones', escenarios: 'E5' }] },
@@ -37,6 +38,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       nombre: '',
       items: [
         { texto: 'Mis Estudios', ruta: '/paciente', escenarios: 'E8–E13' },
+        { texto: 'Compartir historia', ruta: '/paciente/compartir-historia', escenarios: 'S43' },
         { texto: 'Chatbot', ruta: '/paciente/chatbot', escenarios: 'E14' },
       ],
     },
