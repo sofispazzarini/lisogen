@@ -177,3 +177,4 @@ class ServicioExterno(StrEnum):
     OPTIMIZACION_RUTAS = "OPTIMIZACION_RUTAS"
     CHATBOT = "CHATBOT"
     MAIL = "MAIL"
+    CDSS = "CDSS"

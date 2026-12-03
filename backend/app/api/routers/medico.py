@@ -16,6 +16,9 @@ from app.schemas.comun import Concepto, Error, EstudioDetalle, EstudioResumen, O
 from app.schemas.roles import (
     AsignarCuponEntrada,
     BuscarEntrada,
+    CdssDiagnosticoEntrada,
+    CdssDiagnosticoSalida,
+    CdssPatologiaSalida,
     CuponSalida,
     EstudioAlta,
     FamiliogramaEntrada,
@@ -30,7 +33,17 @@ from app.schemas.roles import (
     ReanalisisEntrada,
     VincularFamiliaEntrada,
 )
-from app.services import accesos, consultas, cupones, estudios, pacientes, patologias, resultados, snomed
+from app.services import (
+    accesos,
+    cdss,
+    consultas,
+    cupones,
+    estudios,
+    pacientes,
+    patologias,
+    resultados,
+    snomed,
+)
 from app.services.comun import auditar
 
 router = APIRouter(
@@ -85,6 +98,44 @@ async def genes_sugeridos(patologia_id: int, _: Medico, session: Sesion, ints: I
         genes=[g.simbolo for g in genes],
         hallazgos_secundarios=await ints.bioinformatica.genes_hallazgos_secundarios(),
     )
+
+
+# --- CDSS (Módulo 4 · genExoma) ---------------------------------------------------------------
+
+
+@router.post(
+    "/cdss/diagnostico",
+    response_model=CdssDiagnosticoSalida,
+    summary="Consultar sugerencia diagnóstica del CDSS",
+    responses={502: {"model": Error}},
+)
+async def consultar_cdss(
+    datos: CdssDiagnosticoEntrada, _: Medico, session: Sesion, ints: Ints
+) -> CdssDiagnosticoSalida:
+    """Devuelve la sugerencia del CDSS para una lista de códigos SNOMED (no reemplaza E2)."""
+    return await cdss.sugerir_por_sintomas(session, ints, datos.sintomas)
+
+
+@router.post(
+    "/pacientes/{paciente_id}/cdss",
+    response_model=CdssDiagnosticoSalida,
+    summary="Consultar sugerencia del CDSS con los síntomas del Paciente",
+    responses={502: {"model": Error}},
+)
+async def consultar_cdss_paciente(
+    paciente_id: int, medico: Medico, session: Sesion, ints: Ints
+) -> CdssDiagnosticoSalida:
+    return await cdss.sugerir_para_paciente(session, ints, medico, paciente_id)
+
+
+@router.get(
+    "/cdss/patologias",
+    response_model=list[CdssPatologiaSalida],
+    summary="Catálogo de patologías del CDSS (solo lectura)",
+    responses={502: {"model": Error}},
+)
+async def catalogo_cdss(_: Medico, ints: Ints) -> list[CdssPatologiaSalida]:
+    return await cdss.catalogo(ints)
 
 
 # --- Pacientes (E2, E3) -----------------------------------------------------------------------

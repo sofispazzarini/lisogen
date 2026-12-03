@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AccesoEntrada": {
+        "properties": {
+          "medico_id": {
+            "title": "Medico Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "medico_id"
+        ],
+        "title": "AccesoEntrada",
+        "type": "object"
+      },
+      "AccesoSalida": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "matricula": {
+            "title": "Matricula",
+            "type": "string"
+          },
+          "medico": {
+            "title": "Medico",
+            "type": "string"
+          },
+          "medico_id": {
+            "title": "Medico Id",
+            "type": "integer"
+          },
+          "otorgado_at": {
+            "format": "date-time",
+            "title": "Otorgado At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "medico_id",
+          "medico",
+          "matricula",
+          "otorgado_at"
+        ],
+        "title": "AccesoSalida",
+        "type": "object"
+      },
       "AdvertenciaSalida": {
         "properties": {
           "codigo": {
@@ -249,6 +296,325 @@
           "intento_referencia"
         ],
         "title": "CancelarMercadoPago",
+        "type": "object"
+      },
+      "CdssCambiarEstrategiaEntrada": {
+        "properties": {
+          "estrategia": {
+            "enum": [
+              "MAYOR_CANTIDAD_SINTOMAS",
+              "MAYOR_CANTIDAD_CARDINALES",
+              "MENOR_DIFERENCIA"
+            ],
+            "title": "Estrategia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estrategia"
+        ],
+        "title": "CdssCambiarEstrategiaEntrada",
+        "type": "object"
+      },
+      "CdssConfiguracionCompletaSalida": {
+        "properties": {
+          "cliente": {
+            "title": "Cliente",
+            "type": "string"
+          },
+          "estrategia": {
+            "enum": [
+              "MAYOR_CANTIDAD_SINTOMAS",
+              "MAYOR_CANTIDAD_CARDINALES",
+              "MENOR_DIFERENCIA"
+            ],
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "estrategias": {
+            "items": {
+              "$ref": "#/components/schemas/CdssEstrategiaInfoSalida"
+            },
+            "title": "Estrategias",
+            "type": "array"
+          },
+          "modo": {
+            "enum": [
+              "mock",
+              "api"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "salud": {
+            "$ref": "#/components/schemas/CdssSaludSalida"
+          }
+        },
+        "required": [
+          "modo",
+          "cliente",
+          "estrategia",
+          "estrategias",
+          "salud"
+        ],
+        "title": "CdssConfiguracionCompletaSalida",
+        "type": "object"
+      },
+      "CdssConfiguracionSalida": {
+        "properties": {
+          "cliente": {
+            "title": "Cliente",
+            "type": "string"
+          },
+          "estrategia": {
+            "enum": [
+              "MAYOR_CANTIDAD_SINTOMAS",
+              "MAYOR_CANTIDAD_CARDINALES",
+              "MENOR_DIFERENCIA"
+            ],
+            "title": "Estrategia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cliente",
+          "estrategia"
+        ],
+        "title": "CdssConfiguracionSalida",
+        "type": "object"
+      },
+      "CdssDiagnosticoEntrada": {
+        "properties": {
+          "sintomas": {
+            "description": "Códigos SNOMED CT (6 a 18 dígitos).",
+            "items": {
+              "maximum": 1e+18,
+              "minimum": 100000.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sintomas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sintomas"
+        ],
+        "title": "CdssDiagnosticoEntrada",
+        "type": "object"
+      },
+      "CdssDiagnosticoSalida": {
+        "properties": {
+          "compatible": {
+            "title": "Compatible",
+            "type": "boolean"
+          },
+          "estrategia": {
+            "enum": [
+              "MAYOR_CANTIDAD_SINTOMAS",
+              "MAYOR_CANTIDAD_CARDINALES",
+              "MENOR_DIFERENCIA"
+            ],
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje"
+          },
+          "patologias": {
+            "items": {
+              "$ref": "#/components/schemas/CdssPatologiaSugeridaSalida"
+            },
+            "title": "Patologias",
+            "type": "array"
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/CdssPuestoRankingSalida"
+            },
+            "title": "Ranking",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compatible",
+          "estrategia",
+          "patologias",
+          "ranking"
+        ],
+        "title": "CdssDiagnosticoSalida",
+        "type": "object"
+      },
+      "CdssEstrategiaInfoSalida": {
+        "properties": {
+          "codigo": {
+            "enum": [
+              "MAYOR_CANTIDAD_SINTOMAS",
+              "MAYOR_CANTIDAD_CARDINALES",
+              "MENOR_DIFERENCIA"
+            ],
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "descripcion"
+        ],
+        "title": "CdssEstrategiaInfoSalida",
+        "type": "object"
+      },
+      "CdssPatologiaSalida": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "sintomas": {
+            "items": {
+              "$ref": "#/components/schemas/CdssSintomaSalida"
+            },
+            "title": "Sintomas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "sintomas"
+        ],
+        "title": "CdssPatologiaSalida",
+        "type": "object"
+      },
+      "CdssPatologiaSugeridaSalida": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "patologia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patologia Id"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre"
+        ],
+        "title": "CdssPatologiaSugeridaSalida",
+        "type": "object"
+      },
+      "CdssPuestoRankingSalida": {
+        "properties": {
+          "cardinales_coincidentes": {
+            "title": "Cardinales Coincidentes",
+            "type": "integer"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "puntaje": {
+            "title": "Puntaje",
+            "type": "integer"
+          },
+          "sintomas_coincidentes": {
+            "title": "Sintomas Coincidentes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "codigo",
+          "puntaje",
+          "cardinales_coincidentes",
+          "sintomas_coincidentes"
+        ],
+        "title": "CdssPuestoRankingSalida",
+        "type": "object"
+      },
+      "CdssSaludSalida": {
+        "properties": {
+          "db": {
+            "title": "Db",
+            "type": "string"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "disponible": {
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disponible",
+          "status",
+          "db"
+        ],
+        "title": "CdssSaludSalida",
+        "type": "object"
+      },
+      "CdssSintomaSalida": {
+        "properties": {
+          "es_cardinal": {
+            "title": "Es Cardinal",
+            "type": "boolean"
+          },
+          "snomed_codigo": {
+            "title": "Snomed Codigo",
+            "type": "string"
+          },
+          "termino": {
+            "title": "Termino",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snomed_codigo",
+          "termino",
+          "es_cardinal"
+        ],
+        "title": "CdssSintomaSalida",
         "type": "object"
       },
       "CentroSalida": {
@@ -1417,6 +1783,84 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HistoriaCompartida": {
+        "properties": {
+          "apellido": {
+            "title": "Apellido",
+            "type": "string"
+          },
+          "fecha_nacimiento": {
+            "format": "date",
+            "title": "Fecha Nacimiento",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "otorgado_at": {
+            "format": "date-time",
+            "title": "Otorgado At",
+            "type": "string"
+          },
+          "paciente_id": {
+            "title": "Paciente Id",
+            "type": "integer"
+          },
+          "resumen_historia_clinica": {
+            "title": "Resumen Historia Clinica",
+            "type": "string"
+          },
+          "sintomas": {
+            "items": {
+              "$ref": "#/components/schemas/Concepto"
+            },
+            "title": "Sintomas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paciente_id",
+          "nombre",
+          "apellido",
+          "fecha_nacimiento",
+          "resumen_historia_clinica",
+          "sintomas",
+          "otorgado_at"
+        ],
+        "title": "HistoriaCompartida",
+        "type": "object"
+      },
+      "HistoriaCompartidaResumen": {
+        "properties": {
+          "fecha_nacimiento": {
+            "format": "date",
+            "title": "Fecha Nacimiento",
+            "type": "string"
+          },
+          "otorgado_at": {
+            "format": "date-time",
+            "title": "Otorgado At",
+            "type": "string"
+          },
+          "paciente": {
+            "title": "Paciente",
+            "type": "string"
+          },
+          "paciente_id": {
+            "title": "Paciente Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paciente_id",
+          "paciente",
+          "fecha_nacimiento",
+          "otorgado_at"
+        ],
+        "title": "HistoriaCompartidaResumen",
+        "type": "object"
+      },
       "HistorialFamilia": {
         "properties": {
           "familia_codigo": {
@@ -1753,6 +2197,37 @@
           "autorizacion_url"
         ],
         "title": "LoteSalida",
+        "type": "object"
+      },
+      "MedicoOpcion": {
+        "properties": {
+          "especialidades": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Especialidades",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "matricula": {
+            "title": "Matricula",
+            "type": "string"
+          },
+          "nombre_completo": {
+            "title": "Nombre Completo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre_completo",
+          "matricula",
+          "especialidades"
+        ],
+        "title": "MedicoOpcion",
         "type": "object"
       },
       "MedicoSalida": {
@@ -5802,6 +6277,314 @@
         ]
       }
     },
+    "/gerente/cdss": {
+      "get": {
+        "operationId": "ver_cdss_gerente_cdss_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdssConfiguracionCompletaSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Configuración, estrategias y estado del CDSS",
+        "tags": [
+          "gerente"
+        ]
+      }
+    },
+    "/gerente/cdss/estrategia": {
+      "put": {
+        "operationId": "cambiar_estrategia_cdss_gerente_cdss_estrategia_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CdssCambiarEstrategiaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdssConfiguracionSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cambiar la estrategia del CDSS para todo el grupo",
+        "tags": [
+          "gerente"
+        ]
+      }
+    },
+    "/gerente/cdss/patologias": {
+      "get": {
+        "operationId": "catalogo_cdss_gerente_cdss_patologias_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CdssPatologiaSalida"
+                  },
+                  "title": "Response Catalogo Cdss Gerente Cdss Patologias Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catálogo de patologías del CDSS (solo lectura)",
+        "tags": [
+          "gerente"
+        ]
+      }
+    },
+    "/gerente/cdss/salud": {
+      "get": {
+        "operationId": "salud_cdss_gerente_cdss_salud_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdssSaludSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estado de salud del CDSS (/health)",
+        "tags": [
+          "gerente"
+        ]
+      }
+    },
     "/gerente/cupones": {
       "get": {
         "operationId": "listar_cupones_gerente_cupones_get",
@@ -6565,6 +7348,173 @@
         ]
       }
     },
+    "/medico/cdss/diagnostico": {
+      "post": {
+        "description": "Devuelve la sugerencia del CDSS para una lista de códigos SNOMED (no reemplaza E2).",
+        "operationId": "consultar_cdss_medico_cdss_diagnostico_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CdssDiagnosticoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdssDiagnosticoSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consultar sugerencia diagnóstica del CDSS",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
+    "/medico/cdss/patologias": {
+      "get": {
+        "operationId": "catalogo_cdss_medico_cdss_patologias_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CdssPatologiaSalida"
+                  },
+                  "title": "Response Catalogo Cdss Medico Cdss Patologias Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catálogo de patologías del CDSS (solo lectura)",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
     "/medico/cupones": {
       "get": {
         "operationId": "mis_cupones_medico_cupones_get",
@@ -7206,6 +8156,154 @@
         ]
       }
     },
+    "/medico/historias-compartidas": {
+      "get": {
+        "operationId": "historias_compartidas_medico_historias_compartidas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoriaCompartidaResumen"
+                  },
+                  "title": "Response Historias Compartidas Medico Historias Compartidas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Historias clínicas que me compartieron (S43)",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
+    "/medico/historias-compartidas/{paciente_id}": {
+      "get": {
+        "description": "Resumen de historia clínica y síntomas, sólo lectura y sólo con un permiso vigente. Queda auditado.",
+        "operationId": "ver_historia_compartida_medico_historias_compartidas__paciente_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paciente_id",
+            "required": true,
+            "schema": {
+              "title": "Paciente Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoriaCompartida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ver una historia clínica compartida (S43)",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
     "/medico/obras-sociales": {
       "get": {
         "operationId": "obras_sociales_medico_obras_sociales_get",
@@ -7506,6 +8604,93 @@
           }
         ],
         "summary": "Ficha del Paciente con historial (E6)",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
+    "/medico/pacientes/{paciente_id}/cdss": {
+      "post": {
+        "operationId": "consultar_cdss_paciente_medico_pacientes__paciente_id__cdss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paciente_id",
+            "required": true,
+            "schema": {
+              "title": "Paciente Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdssDiagnosticoSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consultar sugerencia del CDSS con los síntomas del Paciente",
         "tags": [
           "medico"
         ]
@@ -7924,6 +9109,228 @@
         "summary": "Buscar síntomas SNOMED (E2)",
         "tags": [
           "medico"
+        ]
+      }
+    },
+    "/paciente/accesos": {
+      "get": {
+        "operationId": "mis_accesos_paciente_accesos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccesoSalida"
+                  },
+                  "title": "Response Mis Accesos Paciente Accesos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Médicos con acceso a mi historia (S43)",
+        "tags": [
+          "paciente"
+        ]
+      },
+      "post": {
+        "description": "El Médico ve el resumen de tu historia clínica y tus síntomas, sólo lectura, hasta que lo revoques.",
+        "operationId": "dar_acceso_paciente_accesos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccesoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dar acceso a mi historia clínica a un Médico (S43)",
+        "tags": [
+          "paciente"
+        ]
+      }
+    },
+    "/paciente/accesos/{acceso_id}": {
+      "delete": {
+        "operationId": "quitar_acceso_paciente_accesos__acceso_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "acceso_id",
+            "required": true,
+            "schema": {
+              "title": "Acceso Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quitar el acceso a un Médico (S43)",
+        "tags": [
+          "paciente"
         ]
       }
     },
@@ -9279,6 +10686,96 @@
           }
         ],
         "summary": "Mi Turno",
+        "tags": [
+          "paciente"
+        ]
+      }
+    },
+    "/paciente/medicos": {
+      "get": {
+        "description": "Lista de Médicos, con búsqueda por nombre, apellido o matrícula. No incluye a los que ya ven tu\nhistoria clínica.",
+        "operationId": "medicos_para_compartir_paciente_medicos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MedicoOpcion"
+                  },
+                  "title": "Response Medicos Para Compartir Paciente Medicos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Médicos a quienes dar acceso (S43)",
         "tags": [
           "paciente"
         ]

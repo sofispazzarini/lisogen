@@ -84,12 +84,12 @@ Cada escenario tiene servicio, endpoint, vista y test (detalle en [`docs/TRAZABI
 
 | Rol | Escenarios | Dónde, en el front |
 |---|---|---|
-| Médico Tratante | E1 registro · E2 Alta Paciente · E3 Familiograma · E4 Alta Estudio · E5 Cupones · E6 Reanálisis | `/registro`, `/medico/pacientes/nuevo`, `/medico/estudios/nuevo`, `/medico/cupones`, ficha del Paciente |
+| Médico Tratante | E1 registro · E2 Alta Paciente · E3 Familiograma · E4 Alta Estudio · E5 Cupones · E6 Reanálisis · CDSS (Módulo 4) | `/registro`, `/medico/pacientes/nuevo`, `/medico/estudios/nuevo`, `/medico/cdss`, `/medico/cupones`, ficha del Paciente |
 | Paciente | E7 primer ingreso · E8 Pagar · E9 Cupón · E10 Reautorización · E11 Sacar Turno · E12 Cancelar · E13 Resultado · E14 Chatbot | `/ingresar`, `/paciente` y el detalle de cada Estudio, `/paciente/chatbot` |
 | Administrativo | E15 registro · E16 Presupuesto · E17/E18 Autorización y Rechazo · E19 Seguir Muestra · E20 Lotes y FedEx · E21 Datos crudos · E22 Nueva extracción | `/administrativo/…` |
 | Transportista | E23 Orden del Día · E24 Recolectar · E25 Confirmar llegada | `/transportista` (pensado para el celular) |
 | Bioinformático | E26 registro · E27 Tomar Estudio · E28 Cargar Variantes | `/bioinformatico` |
-| Gerente Médico | E29 registro · E30/E31 Patologías · E32/E33 Cupones | `/gerente` |
+| Gerente Médico | E29 registro · E30/E31 Patologías · E32/E33 Cupones · Estrategia CDSS | `/gerente`, `/gerente/cdss` |
 
 Procesos automáticos (Orden del Día, inasistencias, recordatorios, mails, FedEx): ver "Tareas programadas". Fuera de alcance por decisión del PO: tablero de control de gerencia, WhatsApp y cobros con Mercado Pago en producción.
 
@@ -109,3 +109,13 @@ docs/      Escenarios, LEL, TRAZABILIDAD, DECISIONES
 - [`docs/TRAZABILIDAD.md`](docs/TRAZABILIDAD.md): Escenario → servicio → endpoint → vista.
 - [`docs/DECISIONES.md`](docs/DECISIONES.md): decisiones de diseño y SUPUESTOs a validar con el PO.
 - [`docs/PROMPT_CLAUDE_CODE.md`](docs/PROMPT_CLAUDE_CODE.md): pedido original de construcción.
+
+### Módulo 4: CDSS (genExoma)
+
+Soporte a la decisión clínica para patologías lisosomales (no reemplaza la validación local de E2 ni confirma diagnóstico). Por defecto corre en modo simulado (`CDSS_MODO=mock`). Para conectar con el servicio real, configurá en `.env`:
+
+```dotenv
+CDSS_MODO=api
+CDSS_API_URL=https://genexoma.onrender.com
+CDSS_API_KEY=<clave_del_grupo>
+```

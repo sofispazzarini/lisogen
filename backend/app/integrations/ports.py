@@ -283,3 +283,93 @@ class StoragePort(Protocol):
     async def guardar(self, *, clave: str, contenido: bytes, mime: str) -> None: ...
     async def leer(self, *, clave: str) -> bytes: ...
     async def url_firmada(self, *, clave: str, nombre_descarga: str) -> str: ...
+
+
+EstrategiaCdss = Literal["MAYOR_CANTIDAD_SINTOMAS", "MAYOR_CANTIDAD_CARDINALES", "MENOR_DIFERENCIA"]
+
+
+@dataclass(frozen=True)
+class SintomaCdss:
+    snomed_codigo: str
+    termino: str
+    es_cardinal: bool
+
+
+@dataclass(frozen=True)
+class PatologiaCdss:
+    codigo: str
+    nombre: str
+    sintomas: tuple[SintomaCdss, ...]
+
+
+@dataclass(frozen=True)
+class PatologiaSugeridaCdss:
+    codigo: str
+    nombre: str
+
+
+@dataclass(frozen=True)
+class PuestoRankingCdss:
+    codigo: str
+    puntaje: int
+    cardinales_coincidentes: int
+    sintomas_coincidentes: int
+
+
+@dataclass(frozen=True)
+class DiagnosticoCdss:
+    compatible: bool
+    estrategia: EstrategiaCdss
+    patologias: tuple[PatologiaSugeridaCdss, ...]
+    ranking: tuple[PuestoRankingCdss, ...]
+    mensaje: str | None = None
+
+
+@dataclass(frozen=True)
+class EstrategiaInfoCdss:
+    codigo: EstrategiaCdss
+    descripcion: str
+
+
+@dataclass(frozen=True)
+class ConfiguracionCdss:
+    cliente: str
+    estrategia: EstrategiaCdss
+
+
+@dataclass(frozen=True)
+class SaludCdss:
+    disponible: bool
+    status: str
+    db: str
+    detalle: str | None = None
+
+
+class ErrorCdss(Exception):
+    """El servicio CDSS rechazó el pedido o no respondió (`status` 0 si no hubo respuesta)."""
+
+    def __init__(
+        self,
+        mensaje: str,
+        *,
+        status: int = 0,
+        codigo: str = "",
+        detalle: str = "",
+        detalles: tuple[DetalleError, ...] = (),
+    ) -> None:
+        super().__init__(mensaje)
+        self.status = status
+        self.codigo = codigo
+        self.detalle = detalle
+        self.detalles = detalles
+
+
+class CdssPort(Protocol):
+    """API de soporte a la decisión clínica (Módulo 4 · genExoma)."""
+
+    async def diagnosticar(self, *, sintomas: list[str]) -> DiagnosticoCdss: ...
+    async def patologias(self) -> list[PatologiaCdss]: ...
+    async def estrategias(self) -> list[EstrategiaInfoCdss]: ...
+    async def configuracion(self) -> ConfiguracionCdss: ...
+    async def cambiar_estrategia(self, *, estrategia: EstrategiaCdss) -> ConfiguracionCdss: ...
+    async def salud(self) -> SaludCdss: ...

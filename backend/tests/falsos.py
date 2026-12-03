@@ -3,20 +3,27 @@
 from datetime import date
 from decimal import Decimal
 
-from app.integrations.mock import ChatbotMock, CuponesMock, FamiliogramaMock, ObrasSocialesMock
+from app.integrations.mock import CdssMock, ChatbotMock, CuponesMock, FamiliogramaMock, ObrasSocialesMock
 from app.integrations.ports import (
     ConceptoSnomed,
+    ConfiguracionCdss,
     CuponExterno,
     DetalleError,
+    DiagnosticoCdss,
+    ErrorCdss,
     ErrorChatbot,
     ErrorCupones,
     ErrorFamiliograma,
     ErrorObraSocial,
     ErrorSnomed,
+    EstrategiaCdss,
+    EstrategiaInfoCdss,
     Familiograma,
+    PatologiaCdss,
     PersonaFamiliograma,
     ReglaSospecha,
     RespuestaChat,
+    SaludCdss,
     SolicitudExterna,
 )
 
@@ -185,3 +192,46 @@ def _rechazo(i: int, mensaje: str) -> ErrorFamiliograma:
         codigo="ENTRADA_INVALIDA",
         detalles=(DetalleError(f"personas.{i}.parentesco", mensaje),),
     )
+
+
+class CdssFalla(CdssMock):
+    """CDSS que falla con `error` en la operación elegida (o en todas si `operacion` es None)."""
+
+    def __init__(self, error: ErrorCdss, *, operacion: str | None = None) -> None:
+        super().__init__()
+        self._error = error
+        self._operacion = operacion
+
+    def _fallar(self, nombre: str) -> None:
+        if self._operacion is None or self._operacion == nombre:
+            raise self._error
+
+    async def diagnosticar(self, *, sintomas: list[str]) -> DiagnosticoCdss:
+        self._fallar("diagnosticar")
+        return await super().diagnosticar(sintomas=sintomas)
+
+    async def patologias(self) -> list[PatologiaCdss]:
+        self._fallar("patologias")
+        return await super().patologias()
+
+    async def estrategias(self) -> list[EstrategiaInfoCdss]:
+        self._fallar("estrategias")
+        return await super().estrategias()
+
+    async def configuracion(self) -> ConfiguracionCdss:
+        self._fallar("configuracion")
+        return await super().configuracion()
+
+    async def cambiar_estrategia(self, *, estrategia: EstrategiaCdss) -> ConfiguracionCdss:
+        self._fallar("cambiar_estrategia")
+        return await super().cambiar_estrategia(estrategia=estrategia)
+
+    async def salud(self) -> SaludCdss:
+        if self._operacion == "salud":
+            return SaludCdss(
+                disponible=False,
+                status="error",
+                db="error",
+                detalle=self._error.detalle or "El CDSS no está disponible.",
+            )
+        return await super().salud()

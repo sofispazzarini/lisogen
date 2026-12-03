@@ -5,6 +5,8 @@ import { api, ok, type Esquemas } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import BuscadorSnomed from '@/components/BuscadorSnomed.vue'
 import FormFamiliares from '@/components/FormFamiliares.vue'
+import PanelCdss from '@/components/PanelCdss.vue'
+import { usarCdssAutomatico } from '@/utils/cdss'
 import { usarAccion, usarCarga } from '@/utils/composables'
 
 type Concepto = Esquemas['Concepto']
@@ -28,6 +30,7 @@ const form = reactive({
   familia_codigo: '',
 })
 const sintomas = ref<Concepto[]>([])
+const cdss = usarCdssAutomatico(sintomas)
 const diagnostico = reactive({ patologia_id: null as number | null, tipo_sospecha: 'CLINICA' as TipoSospecha })
 const familiares = ref<Esquemas['FamiliarEntrada'][]>([])
 
@@ -131,6 +134,15 @@ async function enviar(): Promise<void> {
           <textarea v-model="form.resumen_historia_clinica" required></textarea>
         </label>
         <BuscadorSnomed v-model="sintomas" />
+        <PanelCdss
+          :resultado="cdss.resultado.value"
+          :cargando="cdss.cargando.value"
+          :error="cdss.error.value"
+          seleccionable
+          :patologia-seleccionada-id="diagnostico.patologia_id"
+          @aplicar="(id) => (diagnostico.patologia_id = id)"
+          @reintentar="cdss.reintentar"
+        />
         <Alerta v-if="validacion && !validacion.valida" tipo="error">
           Para {{ patologia?.nombre }} hace falta el síntoma cardinal o al menos dos secundarios
           (cargaste {{ validacion.secundarios }} secundario{{ validacion.secundarios === 1 ? '' : 's' }}).

@@ -56,6 +56,7 @@ export const routes: RouteRecordRaw[] = [
     { path: 'cupones', name: 'medico-cupones', component: v('medico/MisCupones') },
     { path: 'historias-compartidas', name: 'medico-historias-compartidas', component: v('medico/HistoriasCompartidas') },
     { path: 'historias-compartidas/:id(\\d+)', name: 'medico-historia-compartida', component: v('medico/HistoriaCompartida'), props: true, meta: { titulo: 'Historia clínica compartida' } },
+    { path: 'cdss', name: 'medico-cdss', component: v('medico/SoporteCdss') },
   ]),
 
   seccion('/paciente', 'PACIENTE', [
@@ -96,6 +97,7 @@ export const routes: RouteRecordRaw[] = [
 
   seccion('/gerente', 'GERENTE_MEDICO', [
     { path: '', name: 'gerente', component: v('gerente/Patologias') },
+    { path: 'cdss', name: 'gerente-cdss', component: v('gerente/Cdss') },
     { path: 'cupones', name: 'gerente-cupones', component: v('gerente/Cupones') },
   ]),
 

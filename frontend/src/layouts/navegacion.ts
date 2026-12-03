@@ -28,6 +28,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       items: [
         { texto: 'Pacientes', ruta: '/medico/pacientes', escenarios: 'E2, E6' },
         { texto: 'Alta Paciente', ruta: '/medico/pacientes/nuevo', escenarios: 'E2, E3' },
+        { texto: 'Soporte CDSS', ruta: '/medico/cdss', escenarios: 'M4' },
         { texto: 'Historias compartidas', ruta: '/medico/historias-compartidas', escenarios: 'S43' },
       ],
     },
@@ -82,7 +83,13 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
     },
   ],
   GERENTE_MEDICO: [
-    { nombre: 'Catálogo', items: [{ texto: 'Patologías', ruta: '/gerente', escenarios: 'E30, E31' }] },
+    {
+      nombre: 'Catálogo',
+      items: [
+        { texto: 'Patologías', ruta: '/gerente', escenarios: 'E30, E31' },
+        { texto: 'CDSS', ruta: '/gerente/cdss', escenarios: 'M4' },
+      ],
+    },
     { nombre: 'Beneficios', items: [{ texto: 'Cupones', ruta: '/gerente/cupones', escenarios: 'E32, E33' }] },
   ],
 }

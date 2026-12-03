@@ -231,3 +231,37 @@ def test_resumir_omite_datos_sensibles() -> None:
     assert _resumir(b"123") == {"bytes": 3}
     assert _resumir("x" * 500) == {"texto_len": 500}
     assert _resumir(list(range(50))) == {"cantidad": 50}
+
+
+# --- CDSS -------------------------------------------------------------------------------------
+
+
+async def test_cdss_mock_estrategias_empate_y_no_compatible() -> None:
+    cdss = mock.CdssMock()
+    # Sin síntomas cardinales -> no compatible
+    no_comp = await cdss.diagnosticar(sintomas=["29738008", "386661006"])
+    assert no_comp.compatible is False
+    assert no_comp.patologias == ()
+    assert no_comp.mensaje == "no compatible con patologías lisosomales"
+
+    # Dolor neuropático (Fabry cardinal) + Esplenomegalia (Gaucher cardinal):
+    # con MAYOR_CANTIDAD_CARDINALES empata Fabry y Gaucher; con MENOR_DIFERENCIA gana Gaucher
+    empate = await cdss.diagnosticar(sintomas=["247398009", "16294009"])
+    assert empate.compatible is True
+    assert {p.codigo for p in empate.patologias} == {"FABRY", "GAUCHER"}
+
+    await cdss.cambiar_estrategia(estrategia="MENOR_DIFERENCIA")
+    gana_gaucher = await cdss.diagnosticar(sintomas=["247398009", "16294009"])
+    assert [p.codigo for p in gana_gaucher.patologias] == ["GAUCHER"]
+
+    await cdss.cambiar_estrategia(estrategia="MAYOR_CANTIDAD_SINTOMAS")
+    # Fabry con 2 síntomas (79256006, 29738008) vs Gaucher con 1 (16294009)
+    gana_fabry = await cdss.diagnosticar(sintomas=["79256006", "29738008", "16294009"])
+    assert [p.codigo for p in gana_fabry.patologias] == ["FABRY"]
+
+    assert len(await cdss.patologias()) == 5
+    assert len(await cdss.estrategias()) == 3
+    cfg = await cdss.configuracion()
+    assert cfg.estrategia == "MAYOR_CANTIDAD_SINTOMAS"
+    salud = await cdss.salud()
+    assert salud.disponible is True and salud.status == "ok" and salud.db == "ok"

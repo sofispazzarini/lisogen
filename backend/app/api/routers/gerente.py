@@ -6,18 +6,24 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import Ints, Sesion, requiere_rol
+from app.config import get_settings
 from app.domain.enums import RolUsuario
 from app.models import Usuario
 from app.schemas.comun import Concepto, Error, Ok
 from app.schemas.roles import (
     AsignarCuponesEntrada,
+    CdssCambiarEstrategiaEntrada,
+    CdssConfiguracionCompletaSalida,
+    CdssConfiguracionSalida,
+    CdssPatologiaSalida,
+    CdssSaludSalida,
     CuponSalida,
     GenerarCuponesEntrada,
     MedicoSalida,
     PatologiaEntrada,
     PatologiaSalida,
 )
-from app.services import cupones, patologias, snomed
+from app.services import cdss, cupones, patologias, snomed
 
 router = APIRouter(
     prefix="/gerente",
@@ -92,3 +98,43 @@ async def medicos(_: Gerente, session: Sesion) -> list[MedicoSalida]:
 async def asignar_cupones(datos: AsignarCuponesEntrada, gerente: Gerente, session: Sesion, ints: Ints) -> Ok:
     await cupones.asignar_a_medico(session, ints, gerente, datos.cupon_ids, datos.medico_id)
     return Ok()
+
+
+# --- CDSS (Módulo 4 · genExoma) ---------------------------------------------------------------
+
+
+@router.get(
+    "/cdss",
+    response_model=CdssConfiguracionCompletaSalida,
+    summary="Configuración, estrategias y estado del CDSS",
+    responses={502: {"model": Error}},
+)
+async def ver_cdss(_: Gerente, ints: Ints) -> CdssConfiguracionCompletaSalida:
+    return await cdss.configuracion_completa(ints, get_settings().cdss_modo)
+
+
+@router.put(
+    "/cdss/estrategia",
+    response_model=CdssConfiguracionSalida,
+    summary="Cambiar la estrategia del CDSS para todo el grupo",
+    responses={502: {"model": Error}},
+)
+async def cambiar_estrategia_cdss(
+    datos: CdssCambiarEstrategiaEntrada, _: Gerente, ints: Ints
+) -> CdssConfiguracionSalida:
+    return await cdss.cambiar_estrategia(ints, datos.estrategia)
+
+
+@router.get(
+    "/cdss/patologias",
+    response_model=list[CdssPatologiaSalida],
+    summary="Catálogo de patologías del CDSS (solo lectura)",
+    responses={502: {"model": Error}},
+)
+async def catalogo_cdss(_: Gerente, ints: Ints) -> list[CdssPatologiaSalida]:
+    return await cdss.catalogo(ints)
+
+
+@router.get("/cdss/salud", response_model=CdssSaludSalida, summary="Estado de salud del CDSS (/health)")
+async def salud_cdss(_: Gerente, ints: Ints) -> CdssSaludSalida:
+    return await cdss.salud(ints)

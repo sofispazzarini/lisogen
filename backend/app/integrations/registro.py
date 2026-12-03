@@ -15,6 +15,7 @@ from app.config import Settings, get_settings
 from app.domain.enums import ServicioExterno
 from app.integrations import mock
 from app.integrations.apigen_api import ApigenApi
+from app.integrations.cdss_api import CdssApi
 from app.integrations.chatbot_api import ChatbotApi
 from app.integrations.cupones_api import CuponesApi
 from app.integrations.familiograma_api import FamiliogramaApi
@@ -24,6 +25,7 @@ from app.integrations.mail_api import MailApi
 from app.integrations.obras_sociales_api import ObrasSocialesApi
 from app.integrations.ports import (
     BioinformaticaPort,
+    CdssPort,
     ChatbotPort,
     CuponesPort,
     FamiliogramaPort,
@@ -166,6 +168,7 @@ class Adaptadores:
         self.chatbot: ChatbotPort = (
             ChatbotApi(settings) if settings.chatbot_modo == "api" else mock.ChatbotMock()
         )
+        self.cdss: CdssPort = CdssApi(settings) if settings.cdss_modo == "api" else mock.CdssMock()
         # Sin API, la búsqueda usa la caché local `snomed_concepto` (ver Integraciones.snomed)
         self.snomed: SnomedPort | None = SnomedApi(settings) if settings.snomed_modo == "api" else None
         self.mail: MailPort = _crear_mail(settings)
@@ -237,3 +240,7 @@ class Integraciones:
     @property
     def mail(self) -> MailPort:
         return cast(MailPort, self._r(self._a.mail, ServicioExterno.MAIL))
+
+    @property
+    def cdss(self) -> CdssPort:
+        return cast(CdssPort, self._r(self._a.cdss, ServicioExterno.CDSS))

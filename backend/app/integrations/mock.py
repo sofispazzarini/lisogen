@@ -19,16 +19,25 @@ from app.integrations import familiograma_mapeo
 from app.integrations.pdf import generar_pdf
 from app.integrations.ports import (
     ConceptoSnomed,
+    ConfiguracionCdss,
     CuponExterno,
+    DiagnosticoCdss,
     EstadoRetiroFedex,
+    EstrategiaCdss,
+    EstrategiaInfoCdss,
     Familiograma,
     Parada,
     ParentescoCatalogo,
+    PatologiaCdss,
+    PatologiaSugeridaCdss,
     PersonaFamiliograma,
+    PuestoRankingCdss,
     Punto,
     ReglaSospecha,
     RespuestaChat,
     RetiroFedex,
+    SaludCdss,
+    SintomaCdss,
     SolicitudExterna,
     VarianteExterna,
 )
@@ -309,3 +318,169 @@ class ChatbotMock:
             conversacion_id=conversacion_id or f"mock-{uuid.uuid4()}",
             tipo=tipo,
         )
+
+
+_CDSS_CATALOGO: Final[tuple[PatologiaCdss, ...]] = (
+    PatologiaCdss(
+        codigo="FABRY",
+        nombre="Enfermedad de Fabry",
+        sintomas=(
+            SintomaCdss("79256006", "Acroparestesia", True),
+            SintomaCdss("247398009", "Dolor neuropático", True),
+            SintomaCdss("254788004", "Angioqueratoma cutáneo", False),
+            SintomaCdss("45004005", "Hipohidrosis", False),
+            SintomaCdss("420805002", "Córnea verticilata", False),
+            SintomaCdss("29738008", "Proteinuria", False),
+            SintomaCdss("21522001", "Dolor abdominal", False),
+            SintomaCdss("60862001", "Tinnitus", False),
+        ),
+    ),
+    PatologiaCdss(
+        codigo="POMPE",
+        nombre="Enfermedad de Pompe",
+        sintomas=(
+            SintomaCdss("398152000", "Hipotonía", True),
+            SintomaCdss("8186001", "Cardiomegalia", False),
+            SintomaCdss("25273001", "Macroglosia", False),
+            SintomaCdss("80515008", "Hepatomegalia", False),
+            SintomaCdss("409623005", "Insuficiencia respiratoria", False),
+            SintomaCdss("299698007", "Dificultad para alimentarse", False),
+            SintomaCdss("26544005", "Debilidad muscular", False),
+        ),
+    ),
+    PatologiaCdss(
+        codigo="MPS1",
+        nombre="Mucopolisacaridosis tipo I (MPS 1)",
+        sintomas=(
+            SintomaCdss("254069004", "Disostosis múltiple", True),
+            SintomaCdss("248185005", "Facies tosca", False),
+            SintomaCdss("64634000", "Opacidad corneal", False),
+            SintomaCdss("80515008", "Hepatomegalia", False),
+            SintomaCdss("16294009", "Esplenomegalia", False),
+            SintomaCdss("396347007", "Hernia umbilical", False),
+            SintomaCdss("84445001", "Rigidez articular", False),
+            SintomaCdss("414564002", "Cifosis", False),
+            SintomaCdss("15188001", "Hipoacusia", False),
+        ),
+    ),
+    PatologiaCdss(
+        codigo="GAUCHER",
+        nombre="Enfermedad de Gaucher",
+        sintomas=(
+            SintomaCdss("16294009", "Esplenomegalia", True),
+            SintomaCdss("80515008", "Hepatomegalia", False),
+            SintomaCdss("302215000", "Trombocitopenia", False),
+            SintomaCdss("271737000", "Anemia", False),
+            SintomaCdss("12584003", "Dolor óseo", False),
+            SintomaCdss("312894000", "Osteopenia", False),
+            SintomaCdss("84229001", "Fatiga", False),
+        ),
+    ),
+    PatologiaCdss(
+        codigo="ASMD",
+        nombre="Deficiencia de esfingomielinasa ácida (ASMD)",
+        sintomas=(
+            SintomaCdss("36760000", "Hepatoesplenomegalia", True),
+            SintomaCdss("233703007", "Enfermedad pulmonar intersticial", False),
+            SintomaCdss("302215000", "Trombocitopenia", False),
+            SintomaCdss("370992007", "Dislipidemia", False),
+            SintomaCdss("54840006", "Retraso del crecimiento", False),
+            SintomaCdss("49473001", "Mancha rojo cereza macular", False),
+        ),
+    ),
+)
+
+_CDSS_ESTRATEGIAS: Final[tuple[EstrategiaInfoCdss, ...]] = (
+    EstrategiaInfoCdss(
+        codigo="MAYOR_CANTIDAD_SINTOMAS",
+        descripcion="Gana la patología con mayor cantidad de síntomas coincidentes en común.",
+    ),
+    EstrategiaInfoCdss(
+        codigo="MAYOR_CANTIDAD_CARDINALES",
+        descripcion="Gana la patología con mayor cantidad de síntomas cardinales en común.",
+    ),
+    EstrategiaInfoCdss(
+        codigo="MENOR_DIFERENCIA",
+        descripcion="Gana la patología a la que le faltan menos síntomas por cubrir.",
+    ),
+)
+
+
+class CdssMock:
+    """Adaptador simulado del CDSS (Módulo 4) con catálogo fijo y las 3 estrategias."""
+
+    def __init__(self, estrategia: EstrategiaCdss = "MAYOR_CANTIDAD_CARDINALES") -> None:
+        self._estrategia: EstrategiaCdss = estrategia
+        self._cliente = "LisoGen (modo mock)"
+
+    async def diagnosticar(self, *, sintomas: list[str]) -> DiagnosticoCdss:
+        presentes = set(sintomas)
+        candidatas: list[tuple[PatologiaCdss, int, int, int, int]] = []
+        for p in _CDSS_CATALOGO:
+            cardinales = sum(1 for s in p.sintomas if s.es_cardinal and s.snomed_codigo in presentes)
+            if cardinales < 1:
+                continue
+            totales = sum(1 for s in p.sintomas if s.snomed_codigo in presentes)
+            faltantes = len(p.sintomas) - totales
+            if self._estrategia == "MAYOR_CANTIDAD_SINTOMAS":
+                puntaje = totales
+            elif self._estrategia == "MAYOR_CANTIDAD_CARDINALES":
+                puntaje = cardinales
+            else:
+                puntaje = faltantes
+            candidatas.append((p, puntaje, cardinales, totales, faltantes))
+
+        if not candidatas:
+            return DiagnosticoCdss(
+                compatible=False,
+                estrategia=self._estrategia,
+                patologias=(),
+                ranking=(),
+                mensaje="no compatible con patologías lisosomales",
+            )
+
+        if self._estrategia == "MENOR_DIFERENCIA":
+            candidatas.sort(key=lambda item: (item[1], -item[2], -item[3], item[0].codigo))
+        elif self._estrategia == "MAYOR_CANTIDAD_CARDINALES":
+            candidatas.sort(key=lambda item: (-item[1], -item[3], item[4], item[0].codigo))
+        else:
+            candidatas.sort(key=lambda item: (-item[1], -item[2], item[4], item[0].codigo))
+
+        mejor_puntaje = candidatas[0][1]
+        sugeridas = tuple(
+            PatologiaSugeridaCdss(codigo=p.codigo, nombre=p.nombre)
+            for p, puntaje, _, _, _ in candidatas
+            if puntaje == mejor_puntaje
+        )
+        ranking = tuple(
+            PuestoRankingCdss(
+                codigo=p.codigo,
+                puntaje=puntaje,
+                cardinales_coincidentes=cardinales,
+                sintomas_coincidentes=totales,
+            )
+            for p, puntaje, cardinales, totales, _ in candidatas[:3]
+        )
+        return DiagnosticoCdss(
+            compatible=True,
+            estrategia=self._estrategia,
+            patologias=sugeridas,
+            ranking=ranking,
+            mensaje=None,
+        )
+
+    async def patologias(self) -> list[PatologiaCdss]:
+        return list(_CDSS_CATALOGO)
+
+    async def estrategias(self) -> list[EstrategiaInfoCdss]:
+        return list(_CDSS_ESTRATEGIAS)
+
+    async def configuracion(self) -> ConfiguracionCdss:
+        return ConfiguracionCdss(cliente=self._cliente, estrategia=self._estrategia)
+
+    async def cambiar_estrategia(self, *, estrategia: EstrategiaCdss) -> ConfiguracionCdss:
+        self._estrategia = estrategia
+        return ConfiguracionCdss(cliente=self._cliente, estrategia=self._estrategia)
+
+    async def salud(self) -> SaludCdss:
+        return SaludCdss(disponible=True, status="ok", db="ok", detalle="Modo simulado (mock)")

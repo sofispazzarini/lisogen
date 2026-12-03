@@ -39,6 +39,7 @@ def pytest_configure(config: pytest.Config) -> None:
         "OBRAS_SOCIALES_MODO",
         "FAMILIOGRAMA_MODO",
         "FEDEX_MODO",
+        "CDSS_MODO",
     ):
         os.environ[modo] = "mock"
     os.environ["SNOMED_MODO"] = "cache"
