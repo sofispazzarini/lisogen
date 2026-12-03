@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ok, type Esquemas } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import Estado from '@/components/Estado.vue'
 import FormFamiliares from '@/components/FormFamiliares.vue'
+import PanelCdss from '@/components/PanelCdss.vue'
 import TablaEstudios from '@/components/TablaEstudios.vue'
-import { usarAccion, usarCarga } from '@/utils/composables'
+import { mensajeDeError, usarAccion, usarCarga } from '@/utils/composables'
 import { etiquetaParentesco, fecha, titulo } from '@/utils/formato'
 
 const props = defineProps<{ id: string }>()
@@ -18,6 +19,47 @@ const { datos: ficha, cargando, error, recargar } = usarCarga(() =>
   ok(api.GET('/medico/pacientes/{paciente_id}', { params: { path: { paciente_id: pid.value } } })),
 )
 const { datos: patologias } = usarCarga(() => ok(api.GET('/medico/patologias')))
+
+// CDSS (Módulo 4): consulta automática en segundo plano con los síntomas del Paciente
+const cdssResultado = ref<Esquemas['CdssDiagnosticoSalida'] | null>(null)
+const cdssCargando = ref(false)
+const cdssError = ref<string | null>(null)
+let cdssSolicitudId = 0
+
+async function consultarCdssPaciente(): Promise<void> {
+  const actual = ficha.value
+  if (!actual || !actual.sintomas.length) {
+    cdssSolicitudId++
+    cdssResultado.value = null
+    cdssError.value = null
+    cdssCargando.value = false
+    return
+  }
+  const miId = ++cdssSolicitudId
+  cdssCargando.value = true
+  cdssError.value = null
+  try {
+    const r = await ok(api.POST('/medico/pacientes/{paciente_id}/cdss', { params: { path: { paciente_id: actual.id } } }))
+    if (miId !== cdssSolicitudId) return
+    cdssResultado.value = r
+  } catch (e) {
+    if (miId !== cdssSolicitudId) return
+    cdssResultado.value = null
+    cdssError.value = mensajeDeError(e)
+  } finally {
+    if (miId === cdssSolicitudId) cdssCargando.value = false
+  }
+}
+
+watch(
+  () => ficha.value?.id,
+  () => {
+    void consultarCdssPaciente()
+  },
+)
+onScopeDispose(() => {
+  cdssSolicitudId++
+})
 
 // E3: agregar familiares y regenerar el Familiograma
 const familiares = ref<Esquemas['FamiliarEntrada'][]>([])
@@ -121,6 +163,14 @@ async function solicitarReanalisis(): Promise<void> {
               </div>
               <div class="dato"><dt>Síntomas</dt><dd>{{ ficha.sintomas.map((s) => s.termino).join(', ') }}</dd></div>
             </dl>
+            <div v-if="ficha.sintomas.length" style="margin-top: 12px">
+              <PanelCdss
+                :resultado="cdssResultado"
+                :cargando="cdssCargando"
+                :error="cdssError"
+                @reintentar="consultarCdssPaciente"
+              />
+            </div>
             <h2 style="margin-top: 16px">Historia clínica</h2>
             <p style="white-space: pre-line">{{ ficha.resumen_historia_clinica }}</p>
           </div>

@@ -26,6 +26,10 @@ Regla de precedencia: **Escenarios + `schema.sql`** > Glosario LEL > prototipo. 
 ### D5 · Migración `0008_acceso_historia`
 - **Problema:** nuevo requerimiento: el Paciente tiene que poder darle permiso a otro Médico, elegido de una lista, para que vea su historia clínica. `schema.sql` no tiene dónde guardar esos permisos.
 - **Cambio:** tabla `acceso_historia` (`paciente_id`, `medico_id`, `otorgado_at`, `revocado_at`). Un índice único parcial (`WHERE revocado_at IS NULL`) impide dos permisos vigentes para el mismo par Paciente-Médico, y el historial de los ya revocados se conserva.
+
+### D6 · Migración `0009_cdss_servicio_externo`
+- **Problema:** la integración del Módulo 4 (CDSS · genExoma) requiere registrar todas las llamadas en `integracion_log` bajo su propio servicio en `servicio_externo`.
+- **Cambio:** `ALTER TYPE servicio_externo ADD VALUE IF NOT EXISTS 'CDSS'`. El `downgrade` elimina las filas `'CDSS'` de `integracion_log` y recrea el enum sin ese valor.
 ## 2. Contradicciones entre fuentes
 
 | # | LEL / prototipo | Escenarios / schema | Se adopta |
@@ -134,3 +138,4 @@ S39 · El Médico sólo elige síntomas SNOMED. Los Escenarios piden “síntoma
 - **S32 · PDF con QR armado por LisoGen.** La API de Cupones sólo entrega el código, no PDF ni QR. LisoGen arma el PDF con el código, el descuento, el vencimiento y un QR (librería `segno`) que codifica `LISOGEN-CUPON:<código>`. Al subir el PDF en E9, el código se lee del texto del PDF; no se decodifica la imagen del QR.
 - **S33 · Errores de la API de Cupones.** 400/404 → 422 `CUPON_INVALIDO`; 409 → 409 `CUPON_CONFLICTO`; 403 → 422 `CUPON_SIN_PERMISO`; timeout o 5xx → 502 `CUPONES_SIN_RESPUESTA`. Los pedidos que modifican datos no se reintentan solos: ante un timeout el Cupón pudo haberse procesado igual.
 - **S34 · Asignación en lote.** Si la API falla a mitad de un lote de asignaciones, los Cupones que ya asignó quedan registrados en LisoGen antes de informar el error, para que las dos bases no se desincronicen.
+- **T27 · API de CDSS (Módulo 4 · genExoma).** `CDSS_MODO=api` consume `https://genexoma.onrender.com` desde el backend (`app/integrations/cdss_api.py`, header `X-API-Key` en `/api/v1/*`, `/health` sin clave, `timeout=(10, 60)` por arranques en frío de Render); con `mock` (por defecto) responde `CdssMock` con las 3 estrategias y el catálogo fijo de 5 patologías. Las consultas son efímeras (solo apoyo clínico: no reemplazan `validar_diagnostico` en E2) y cada llamada queda en `integracion_log` sin datos personales. El Médico Tratante dispara la consulta automáticamente (debounce de 400 ms al cambiar síntomas en Alta de Paciente y Soporte CDSS, y en segundo plano al abrir la Ficha del Paciente); el Gerente Médico consulta el estado `/health`, el catálogo de referencia y configura la estrategia global del grupo.

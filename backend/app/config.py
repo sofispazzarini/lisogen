@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     snomed_api_url: str = "https://hwmpslajqivdqeaylhdc.supabase.co/functions/v1/terminologia/sintomas"
     snomed_api_key: str = ""
 
+    # CDSS (Módulo 4 · genExoma): la clave del grupo va en .env, nunca en el repositorio
+    cdss_modo: Literal["mock", "api"] = "mock"
+    cdss_api_url: str = "https://genexoma.onrender.com"
+    cdss_api_key: str = ""
+
     # Familiograma (API del Laboratorio): la clave va en .env, nunca en el repositorio
     familiograma_modo: Literal["mock", "api"] = "mock"
     familiograma_api_url: str = "https://cnylfdemauswqeqmvwmz.supabase.co/functions/v1/familiograma"

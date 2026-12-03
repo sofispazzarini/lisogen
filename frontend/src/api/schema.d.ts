@@ -534,6 +534,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/gerente/cdss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuración, estrategias y estado del CDSS */
+        get: operations["ver_cdss_gerente_cdss_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gerente/cdss/estrategia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambiar la estrategia del CDSS para todo el grupo */
+        put: operations["cambiar_estrategia_cdss_gerente_cdss_estrategia_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gerente/cdss/patologias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de patologías del CDSS (solo lectura) */
+        get: operations["catalogo_cdss_gerente_cdss_patologias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gerente/cdss/salud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado de salud del CDSS (/health) */
+        get: operations["salud_cdss_gerente_cdss_salud_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gerente/cupones": {
         parameters: {
             query?: never;
@@ -672,6 +740,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medico/cdss/diagnostico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consultar sugerencia diagnóstica del CDSS
+         * @description Devuelve la sugerencia del CDSS para una lista de códigos SNOMED (no reemplaza E2).
+         */
+        post: operations["consultar_cdss_medico_cdss_diagnostico_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medico/cdss/patologias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de patologías del CDSS (solo lectura) */
+        get: operations["catalogo_cdss_medico_cdss_patologias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medico/cupones": {
         parameters: {
             query?: never;
@@ -796,6 +901,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medico/historias-compartidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historias clínicas que me compartieron (S43) */
+        get: operations["historias_compartidas_medico_historias_compartidas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medico/historias-compartidas/{paciente_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver una historia clínica compartida (S43)
+         * @description Resumen de historia clínica y síntomas, sólo lectura y sólo con un permiso vigente. Queda auditado.
+         */
+        get: operations["ver_historia_compartida_medico_historias_compartidas__paciente_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medico/obras-sociales": {
         parameters: {
             query?: never;
@@ -865,6 +1007,23 @@ export interface paths {
         get: operations["ficha_paciente_medico_pacientes__paciente_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medico/pacientes/{paciente_id}/cdss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consultar sugerencia del CDSS con los síntomas del Paciente */
+        post: operations["consultar_cdss_paciente_medico_pacientes__paciente_id__cdss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -962,6 +1121,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/paciente/accesos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Médicos con acceso a mi historia (S43) */
+        get: operations["mis_accesos_paciente_accesos_get"];
+        put?: never;
+        /**
+         * Dar acceso a mi historia clínica a un Médico (S43)
+         * @description El Médico ve el resumen de tu historia clínica y tus síntomas, sólo lectura, hasta que lo revoques.
+         */
+        post: operations["dar_acceso_paciente_accesos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paciente/accesos/{acceso_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Quitar el acceso a un Médico (S43) */
+        delete: operations["quitar_acceso_paciente_accesos__acceso_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/paciente/centros": {
         parameters: {
             query?: never;
@@ -1008,86 +1205,6 @@ export interface paths {
         put?: never;
         /** Consultar Chatbot (E14) */
         post: operations["chatbot_preguntar_paciente_chatbot_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/paciente/medicos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["medicos_para_compartir_paciente_medicos_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/paciente/accesos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["mis_accesos_paciente_accesos_get"];
-        put?: never;
-        post: operations["dar_acceso_paciente_accesos_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/paciente/accesos/{acceso_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["quitar_acceso_paciente_accesos__acceso_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/medico/historias-compartidas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["historias_compartidas_medico_historias_compartidas_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/medico/historias-compartidas/{paciente_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ver_historia_compartida_medico_historias_compartidas__paciente_id__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1305,6 +1422,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/paciente/medicos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Médicos a quienes dar acceso (S43)
+         * @description Lista de Médicos, con búsqueda por nombre, apellido o matrícula. No incluye a los que ya ven tu
+         *     historia clínica.
+         */
+        get: operations["medicos_para_compartir_paciente_medicos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/paciente/turnos": {
         parameters: {
             query?: never;
@@ -1449,57 +1587,6 @@ export interface components {
              */
             otorgado_at: string;
         };
-        /** HistoriaCompartida */
-        HistoriaCompartida: {
-            /**
-             * Fecha Nacimiento
-             * Format: date
-             */
-            fecha_nacimiento: string;
-            /** Nombre */
-            nombre: string;
-            /** Apellido */
-            apellido: string;
-            /**
-             * Otorgado At
-             * Format: date-time
-             */
-            otorgado_at: string;
-            /** Paciente Id */
-            paciente_id: number;
-            /** Resumen Historia Clinica */
-            resumen_historia_clinica: string;
-            /** Sintomas */
-            sintomas: components["schemas"]["Concepto"][];
-        };
-        /** HistoriaCompartidaResumen */
-        HistoriaCompartidaResumen: {
-            /**
-             * Fecha Nacimiento
-             * Format: date
-             */
-            fecha_nacimiento: string;
-            /**
-             * Otorgado At
-             * Format: date-time
-             */
-            otorgado_at: string;
-            /** Paciente */
-            paciente: string;
-            /** Paciente Id */
-            paciente_id: number;
-        };
-        /** MedicoOpcion */
-        MedicoOpcion: {
-            /** Especialidades */
-            especialidades: string[];
-            /** Id */
-            id: number;
-            /** Matricula */
-            matricula: string;
-            /** Nombre Completo */
-            nombre_completo: string;
-        };
         /** AdvertenciaSalida */
         AdvertenciaSalida: {
             /** Codigo */
@@ -1599,6 +1686,125 @@ export interface components {
              * Format: uuid
              */
             intento_referencia: string;
+        };
+        /** CdssCambiarEstrategiaEntrada */
+        CdssCambiarEstrategiaEntrada: {
+            /**
+             * Estrategia
+             * @enum {string}
+             */
+            estrategia: "MAYOR_CANTIDAD_SINTOMAS" | "MAYOR_CANTIDAD_CARDINALES" | "MENOR_DIFERENCIA";
+        };
+        /** CdssConfiguracionCompletaSalida */
+        CdssConfiguracionCompletaSalida: {
+            /** Cliente */
+            cliente: string;
+            /**
+             * Estrategia
+             * @enum {string}
+             */
+            estrategia: "MAYOR_CANTIDAD_SINTOMAS" | "MAYOR_CANTIDAD_CARDINALES" | "MENOR_DIFERENCIA";
+            /** Estrategias */
+            estrategias: components["schemas"]["CdssEstrategiaInfoSalida"][];
+            /**
+             * Modo
+             * @enum {string}
+             */
+            modo: "mock" | "api";
+            salud: components["schemas"]["CdssSaludSalida"];
+        };
+        /** CdssConfiguracionSalida */
+        CdssConfiguracionSalida: {
+            /** Cliente */
+            cliente: string;
+            /**
+             * Estrategia
+             * @enum {string}
+             */
+            estrategia: "MAYOR_CANTIDAD_SINTOMAS" | "MAYOR_CANTIDAD_CARDINALES" | "MENOR_DIFERENCIA";
+        };
+        /** CdssDiagnosticoEntrada */
+        CdssDiagnosticoEntrada: {
+            /**
+             * Sintomas
+             * @description Códigos SNOMED CT (6 a 18 dígitos).
+             */
+            sintomas: number[];
+        };
+        /** CdssDiagnosticoSalida */
+        CdssDiagnosticoSalida: {
+            /** Compatible */
+            compatible: boolean;
+            /**
+             * Estrategia
+             * @enum {string}
+             */
+            estrategia: "MAYOR_CANTIDAD_SINTOMAS" | "MAYOR_CANTIDAD_CARDINALES" | "MENOR_DIFERENCIA";
+            /** Mensaje */
+            mensaje?: string | null;
+            /** Patologias */
+            patologias: components["schemas"]["CdssPatologiaSugeridaSalida"][];
+            /** Ranking */
+            ranking: components["schemas"]["CdssPuestoRankingSalida"][];
+        };
+        /** CdssEstrategiaInfoSalida */
+        CdssEstrategiaInfoSalida: {
+            /**
+             * Codigo
+             * @enum {string}
+             */
+            codigo: "MAYOR_CANTIDAD_SINTOMAS" | "MAYOR_CANTIDAD_CARDINALES" | "MENOR_DIFERENCIA";
+            /** Descripcion */
+            descripcion: string;
+        };
+        /** CdssPatologiaSalida */
+        CdssPatologiaSalida: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Sintomas */
+            sintomas: components["schemas"]["CdssSintomaSalida"][];
+        };
+        /** CdssPatologiaSugeridaSalida */
+        CdssPatologiaSugeridaSalida: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Patologia Id */
+            patologia_id?: number | null;
+        };
+        /** CdssPuestoRankingSalida */
+        CdssPuestoRankingSalida: {
+            /** Cardinales Coincidentes */
+            cardinales_coincidentes: number;
+            /** Codigo */
+            codigo: string;
+            /** Puntaje */
+            puntaje: number;
+            /** Sintomas Coincidentes */
+            sintomas_coincidentes: number;
+        };
+        /** CdssSaludSalida */
+        CdssSaludSalida: {
+            /** Db */
+            db: string;
+            /** Detalle */
+            detalle?: string | null;
+            /** Disponible */
+            disponible: boolean;
+            /** Status */
+            status: string;
+        };
+        /** CdssSintomaSalida */
+        CdssSintomaSalida: {
+            /** Es Cardinal */
+            es_cardinal: boolean;
+            /** Snomed Codigo */
+            snomed_codigo: string;
+            /** Termino */
+            termino: string;
         };
         /** CentroSalida */
         CentroSalida: {
@@ -1988,6 +2194,46 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistoriaCompartida */
+        HistoriaCompartida: {
+            /** Apellido */
+            apellido: string;
+            /**
+             * Fecha Nacimiento
+             * Format: date
+             */
+            fecha_nacimiento: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Otorgado At
+             * Format: date-time
+             */
+            otorgado_at: string;
+            /** Paciente Id */
+            paciente_id: number;
+            /** Resumen Historia Clinica */
+            resumen_historia_clinica: string;
+            /** Sintomas */
+            sintomas: components["schemas"]["Concepto"][];
+        };
+        /** HistoriaCompartidaResumen */
+        HistoriaCompartidaResumen: {
+            /**
+             * Fecha Nacimiento
+             * Format: date
+             */
+            fecha_nacimiento: string;
+            /**
+             * Otorgado At
+             * Format: date-time
+             */
+            otorgado_at: string;
+            /** Paciente */
+            paciente: string;
+            /** Paciente Id */
+            paciente_id: number;
+        };
         /** HistorialFamilia */
         HistorialFamilia: {
             /** Familia Codigo */
@@ -2086,6 +2332,17 @@ export interface components {
             seguimiento_url: string | null;
             /** Sellado At */
             sellado_at: string | null;
+        };
+        /** MedicoOpcion */
+        MedicoOpcion: {
+            /** Especialidades */
+            especialidades: string[];
+            /** Id */
+            id: number;
+            /** Matricula */
+            matricula: string;
+            /** Nombre Completo */
+            nombre_completo: string;
         };
         /** MedicoSalida */
         MedicoSalida: {
@@ -4456,6 +4713,261 @@ export interface operations {
             };
         };
     };
+    ver_cdss_gerente_cdss_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssConfiguracionCompletaSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cambiar_estrategia_cdss_gerente_cdss_estrategia_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdssCambiarEstrategiaEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssConfiguracionSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    catalogo_cdss_gerente_cdss_patologias_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssPatologiaSalida"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    salud_cdss_gerente_cdss_salud_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssSaludSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listar_cupones_gerente_cupones_get: {
         parameters: {
             query?: never;
@@ -5026,6 +5538,140 @@ export interface operations {
             };
         };
     };
+    consultar_cdss_medico_cdss_diagnostico_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdssDiagnosticoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssDiagnosticoSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    catalogo_cdss_medico_cdss_patologias_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssPatologiaSalida"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     mis_cupones_medico_cupones_get: {
         parameters: {
             query?: never;
@@ -5514,6 +6160,120 @@ export interface operations {
             };
         };
     };
+    historias_compartidas_medico_historias_compartidas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoriaCompartidaResumen"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ver_historia_compartida_medico_historias_compartidas__paciente_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoriaCompartida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     obras_sociales_medico_obras_sociales_get: {
         parameters: {
             query?: never;
@@ -5739,6 +6499,73 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    consultar_cdss_paciente_medico_pacientes__paciente_id__cdss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdssDiagnosticoSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6013,6 +6840,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Concepto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    mis_accesos_paciente_accesos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccesoSalida"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    dar_acceso_paciente_accesos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccesoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccesoSalida"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    quitar_acceso_paciente_accesos__acceso_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                acceso_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Forbidden */
@@ -7078,6 +8079,64 @@ export interface operations {
             };
         };
     };
+    medicos_para_compartir_paciente_medicos_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicoOpcion"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     sacar_turno_paciente_turnos_post: {
         parameters: {
             query?: never;
@@ -7408,352 +8467,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    medicos_para_compartir_paciente_medicos_get: {
-        parameters: {
-            query: {
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MedicoOpcion"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    mis_accesos_paciente_accesos_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccesoSalida"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    dar_acceso_paciente_accesos_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccesoEntrada"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccesoSalida"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    quitar_acceso_paciente_accesos__acceso_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                acceso_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    historias_compartidas_medico_historias_compartidas_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HistoriaCompartidaResumen"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ver_historia_compartida_medico_historias_compartidas__paciente_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                paciente_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HistoriaCompartida"];
                 };
             };
             /** @description Forbidden */

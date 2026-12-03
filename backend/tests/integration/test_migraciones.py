@@ -276,7 +276,7 @@ def test_migracion_0007_une_las_dos_ramas(mig: str, origen: str | None) -> None:
 
 def test_migracion_0008_acceso_historia_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0008_acceso_historia")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0008_acceso_historia"
     assert (
         _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 1
@@ -288,4 +288,22 @@ def test_migracion_0008_acceso_historia_ida_y_vuelta(mig: str) -> None:
     assert (
         _scalar(mig, "SELECT count(*) FROM information_schema.tables WHERE table_name='acceso_historia'") == 0
     )
+    command.upgrade(cfg, "0008_acceso_historia")
+
+
+def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
     command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0009_cdss_servicio_externo"
+    assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
+
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute(
+            "INSERT INTO integracion_log (servicio, operacion, ok) VALUES ('CDSS', 'diagnosticar', true)"
+        )
+    assert _scalar(mig, "SELECT count(*) FROM integracion_log WHERE servicio='CDSS'") == 1
+
+    command.downgrade(cfg, "0008_acceso_historia")
+    assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is False
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True

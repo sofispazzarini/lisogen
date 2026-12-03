@@ -493,3 +493,77 @@ class HistoriaCompartida(Esquema):
     resumen_historia_clinica: str
     sintomas: list[Concepto]
     otorgado_at: datetime
+
+
+# --- CDSS (Módulo 4 · genExoma) ---------------------------------------------------------------
+
+EstrategiaCdss = Literal["MAYOR_CANTIDAD_SINTOMAS", "MAYOR_CANTIDAD_CARDINALES", "MENOR_DIFERENCIA"]
+SnomedCodigoCdss = Annotated[int, Field(ge=100_000, le=999_999_999_999_999_999)]
+
+
+class CdssDiagnosticoEntrada(Esquema):
+    sintomas: list[SnomedCodigoCdss] = Field(
+        min_length=1, max_length=100, description="Códigos SNOMED CT (6 a 18 dígitos)."
+    )
+
+
+class CdssPatologiaSugeridaSalida(Esquema):
+    codigo: str
+    nombre: str
+    patologia_id: int | None = None
+
+
+class CdssPuestoRankingSalida(Esquema):
+    codigo: str
+    puntaje: int
+    cardinales_coincidentes: int
+    sintomas_coincidentes: int
+
+
+class CdssDiagnosticoSalida(Esquema):
+    compatible: bool
+    estrategia: EstrategiaCdss
+    patologias: list[CdssPatologiaSugeridaSalida]
+    ranking: list[CdssPuestoRankingSalida]
+    mensaje: str | None = None
+
+
+class CdssSintomaSalida(Esquema):
+    snomed_codigo: str
+    termino: str
+    es_cardinal: bool
+
+
+class CdssPatologiaSalida(Esquema):
+    codigo: str
+    nombre: str
+    sintomas: list[CdssSintomaSalida]
+
+
+class CdssEstrategiaInfoSalida(Esquema):
+    codigo: EstrategiaCdss
+    descripcion: str
+
+
+class CdssSaludSalida(Esquema):
+    disponible: bool
+    status: str
+    db: str
+    detalle: str | None = None
+
+
+class CdssConfiguracionSalida(Esquema):
+    cliente: str
+    estrategia: EstrategiaCdss
+
+
+class CdssConfiguracionCompletaSalida(Esquema):
+    modo: Literal["mock", "api"]
+    cliente: str
+    estrategia: EstrategiaCdss
+    estrategias: list[CdssEstrategiaInfoSalida]
+    salud: CdssSaludSalida
+
+
+class CdssCambiarEstrategiaEntrada(Esquema):
+    estrategia: EstrategiaCdss
