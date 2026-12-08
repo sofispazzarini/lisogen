@@ -7,7 +7,7 @@ import MapaLeaflet, { type Marcador } from '@/components/MapaLeaflet.vue'
 import { usarCarga } from '@/utils/composables'
 import { fecha } from '@/utils/formato'
 
-const { datos: orden, cargando, error } = usarCarga(() => ok(api.GET('/transportista/orden-del-dia')))
+const { datos: orden, cargando, error, recargar } = usarCarga(() => ok(api.GET('/transportista/orden-del-dia')))
 const siguiente = computed(() => orden.value?.paradas.find((p) => p.estado === 'PENDIENTE') ?? null)
 const terminado = computed(() => !!orden.value && !siguiente.value)
 
@@ -68,6 +68,7 @@ onBeforeUnmount(() => vigilancia !== null && navigator.geolocation.clearWatch(vi
         <p v-if="orden">{{ fecha(orden.fecha) }} · {{ orden.provincia }} · recorrido fijo</p>
       </div>
     </div>
+    <button v-if="error && !cargando" class="boton" type="button" @click="recargar">Actualizar Orden del Día</button>
     <Estado :cargando="cargando" :error="error">
       <template v-if="orden">
         <Alerta v-if="posicion === 'denegada'" tipo="info">Activá la ubicación para que el Laboratorio pueda seguir las Muestras.</Alerta>

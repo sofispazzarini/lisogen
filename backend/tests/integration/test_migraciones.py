@@ -214,7 +214,10 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
     # Tablas que crean migraciones posteriores a schema.sql.
-    de_migraciones = {"intento_mercadopago", "acceso_historia", "alta_patologia_apigen"}
+    de_migraciones = {
+        "intento_mercadopago", "acceso_historia", "alta_patologia_apigen",
+        "generacion_sin_orden", "muestra_estado_historial",
+    }
     assert set(Base.metadata.tables) == esperadas | de_migraciones
 
 
@@ -328,7 +331,7 @@ def test_migracion_0010_conserva_relaciones_y_vincula_patologias_base(mig: str) 
 def test_migracion_0011_vincula_recordatorios_desde_apigen(mig: str) -> None:
     cfg = alembic_config(mig)
     command.upgrade(cfg, "0010_patologia_apigen")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0011_recordatorio_turno")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0011_recordatorio_turno"
     assert _scalar(
         mig,
@@ -338,3 +341,15 @@ def test_migracion_0011_vincula_recordatorios_desde_apigen(mig: str) -> None:
     assert _scalar(
         mig, "SELECT confrelid = 'turno'::regclass FROM pg_constraint WHERE conname='fk_notificacion_turno'"
     ) is True
+
+
+def test_migracion_0012_vincula_historial_y_generacion_desde_turnos(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0011_recordatorio_turno")
+    command.upgrade(cfg, "0012_orden_e_historial_muestra")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0012_orden_e_historial_muestra"
+    assert _scalar(
+        mig, "SELECT count(*) FROM pg_constraint WHERE conrelid='muestra_estado_historial'::regclass "
+        "AND contype='f' AND confrelid IN ('muestra'::regclass, 'usuario'::regclass)"
+    ) == 2
+    assert _scalar(mig, "SELECT count(*) FROM generacion_sin_orden") == 0
