@@ -91,8 +91,10 @@ async def genes_sugeridos(patologia_id: int, _: Medico, session: Sesion, ints: I
     patologia = await session.get(Patologia, patologia_id)
     if patologia is None:
         raise NoEncontrado("Patología", "la")
-    genes = await estudios.genes_de_patologia(session, ints, patologia)
+    vinculada = patologia.apigen_codigo is not None
+    genes = await estudios.genes_de_patologia(session, ints, patologia) if vinculada else []
     return GenesSugeridos(
+        vinculada_apigen=vinculada,
         patologia_id=patologia.id,
         patologia=patologia.nombre,
         genes=[g.simbolo for g in genes],

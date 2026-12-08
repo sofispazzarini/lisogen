@@ -192,6 +192,7 @@ class ReanalisisEntrada(Esquema):
 
 
 class GenesSugeridos(Esquema):
+    vinculada_apigen: bool
     patologia_id: int
     patologia: str
     genes: list[str]
@@ -437,6 +438,16 @@ class PatologiaEntrada(Esquema):
     sintoma_cardinal_id: int
     secundarios_ids: list[int] = Field(min_length=2)
     es_pompe: bool = False
+
+
+class PatologiaApigenAlta(PatologiaEntrada):
+    apigen_codigo: Annotated[
+        str,
+        BeforeValidator(lambda v: v.strip().upper() if isinstance(v, str) else v),
+        StringConstraints(pattern=r"^[A-Z0-9][A-Z0-9_-]{0,39}$"),
+    ]
+    genes: list[SimboloGen] = Field(min_length=1)
+    herencia: Literal["autosomica_recesiva", "ligada_al_x"]
 
 
 class GenerarCuponesEntrada(Esquema):

@@ -213,8 +213,8 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    # Tablas que crean migraciones posteriores a schema.sql (intento_mercadopago, acceso_historia).
-    de_migraciones = {"intento_mercadopago", "acceso_historia"}
+    # Tablas que crean migraciones posteriores a schema.sql.
+    de_migraciones = {"intento_mercadopago", "acceso_historia", "alta_patologia_apigen"}
     assert set(Base.metadata.tables) == esperadas | de_migraciones
 
 
@@ -293,7 +293,7 @@ def test_migracion_0008_acceso_historia_ida_y_vuelta(mig: str) -> None:
 
 def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0009_cdss_servicio_externo"
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
 
@@ -305,5 +305,21 @@ def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
 
     command.downgrade(cfg, "0008_acceso_historia")
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is False
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
+
+
+def test_migracion_0010_conserva_relaciones_y_vincula_patologias_base(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("INSERT INTO snomed_concepto VALUES (1, 'Cardinal')")
+        c.execute("INSERT INTO patologia (id, nombre, sintoma_cardinal_id) VALUES (10, 'MPS 1', 1)")
+        c.execute("INSERT INTO patologia (id, nombre, sintoma_cardinal_id) VALUES (11, 'Local', 1)")
+        c.execute("INSERT INTO gen (id, simbolo) VALUES (15, 'IDUA')")
+        c.execute("INSERT INTO patologia_gen VALUES (10, 15)")
+
+    command.upgrade(cfg, "0010_patologia_apigen")
+    assert _scalar(mig, "SELECT apigen_codigo FROM patologia WHERE id=10") == "MPS1"
+    assert _scalar(mig, "SELECT apigen_codigo IS NULL FROM patologia WHERE id=11") is True
+    assert _scalar(mig, "SELECT gen_id FROM patologia_gen WHERE patologia_id=10") == 15

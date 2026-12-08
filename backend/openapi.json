@@ -1759,9 +1759,14 @@
           "patologia_id": {
             "title": "Patologia Id",
             "type": "integer"
+          },
+          "vinculada_apigen": {
+            "title": "Vinculada Apigen",
+            "type": "boolean"
           }
         },
         "required": [
+          "vinculada_apigen",
           "patologia_id",
           "patologia",
           "genes",
@@ -2933,6 +2938,64 @@
         ],
         "title": "Parentesco",
         "type": "string"
+      },
+      "PatologiaApigenAlta": {
+        "properties": {
+          "apigen_codigo": {
+            "title": "Apigen Codigo",
+            "type": "string"
+          },
+          "es_pompe": {
+            "default": false,
+            "title": "Es Pompe",
+            "type": "boolean"
+          },
+          "genes": {
+            "items": {
+              "pattern": "^[A-Za-z0-9-]{2,15}$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Genes",
+            "type": "array"
+          },
+          "herencia": {
+            "enum": [
+              "autosomica_recesiva",
+              "ligada_al_x"
+            ],
+            "title": "Herencia",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "secundarios_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Secundarios Ids",
+            "type": "array"
+          },
+          "sintoma_cardinal_id": {
+            "title": "Sintoma Cardinal Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nombre",
+          "sintoma_cardinal_id",
+          "secundarios_ids",
+          "apigen_codigo",
+          "genes",
+          "herencia"
+        ],
+        "title": "PatologiaApigenAlta",
+        "type": "object"
       },
       "PatologiaEntrada": {
         "properties": {
@@ -6954,7 +7017,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PatologiaEntrada"
+                "$ref": "#/components/schemas/PatologiaApigenAlta"
               }
             }
           },
@@ -7010,6 +7073,26 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "security": [

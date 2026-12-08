@@ -10,10 +10,16 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.domain.enums import RolUsuario, ServicioExterno
+from app.domain.errores import ErrorNegocio
+from app.integrations.apigen_api import ApigenNoDisponible
+from app.integrations.mock import BioinformaticaMock
 from app.integrations.ports import ErrorCupones
 from app.integrations.registro import Adaptadores
-from app.models import Cupon, IntegracionLog, Notificacion, Patologia, Usuario
+from app.models import Cupon, IntegracionLog, Notificacion, Paciente, Patologia, Usuario
+from app.models.patologia import AltaPatologiaApigen
+from app.services import patologias
 from app.services.comun import ahora
 from tests import factories
 from tests.factories import headers
@@ -37,18 +43,116 @@ def _patologia(**cambios: Any) -> dict[str, Any]:
     } | cambios
 
 
+def _alta(**cambios: Any) -> dict[str, Any]:
+    return _patologia(apigen_codigo="NPC", genes=["NPC1"], herencia="autosomica_recesiva") | cambios
+
+
+async def test_alta_de_patologia_en_modo_api_sin_grupo(
+    cliente: httpx.AsyncClient,
+    demo: dict[RolUsuario, Usuario],
+    session: AsyncSession,
+    adaptadores: Adaptadores,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class ApigenNoInvocado(BioinformaticaMock):
+        async def alta_patologia(self, **pedido: Any) -> None:
+            pytest.fail("El alta no debe llamar a Apigen sin grupo configurado.")
+
+    adaptadores.bioinformatica = ApigenNoInvocado()
+    monkeypatch.setattr(get_settings(), "apigen_modo", "api")
+    monkeypatch.setattr(get_settings(), "apigen_grupo_id", "")
+
+    r = await cliente.post(
+        "/gerente/patologias", json=_alta(), headers=headers(demo[RolUsuario.GERENTE_MEDICO])
+    )
+
+    assert r.status_code == 503, r.text
+    assert r.json() == {
+        "code": "APIGEN_GRUPO_NO_CONFIGURADO",
+        "message": "Falta configurar APIGEN_GRUPO_ID.",
+    }
+    assert await session.get(AltaPatologiaApigen, "NPC") is None
+
+
 # --- E30 / E31 --------------------------------------------------------------------------------
 
 
-async def test_alta_de_patologia(cliente: httpx.AsyncClient, demo: dict[RolUsuario, Usuario]) -> None:
+async def test_alta_de_patologia(
+    cliente: httpx.AsyncClient, demo: dict[RolUsuario, Usuario], session: AsyncSession
+) -> None:
     h = headers(demo[RolUsuario.GERENTE_MEDICO])
-    r = await cliente.post("/gerente/patologias", json=_patologia(), headers=h)
+    r = await cliente.post("/gerente/patologias", json=_alta(), headers=h)
     assert r.status_code == 201, r.text
     p = r.json()
     assert p["sintoma_cardinal"] == {"concept_id": FIEBRE, "termino": "Fiebre"}
     assert {s["termino"] for s in p["secundarios"]} == {"Cefalea", "Fatiga"}
-    assert p["genes"] == []
+    assert p["genes"] == ["NPC1"]
     assert len((await cliente.get("/gerente/patologias", headers=h)).json()) == 6
+    r = await cliente.put(f"/gerente/patologias/{p['id']}", json=_patologia(nombre="Nuevo nombre"), headers=h)
+    assert r.status_code == 200, r.text
+    medico = headers(demo[RolUsuario.MEDICO_TRATANTE])
+    patologias = (await cliente.get("/medico/patologias", headers=medico)).json()
+    fabry = next(p for p in patologias if p["nombre"] == "Fabry")
+    r = await cliente.get(f"/medico/patologias/{p['id']}/genes", headers=medico)
+    assert r.json()["genes"] == ["NPC1"]
+    paciente_id = await session.scalar(select(Paciente.id))
+    r = await cliente.post("/medico/estudios", headers=medico, json={
+        "paciente_id": paciente_id, "patologia_ids": [p["id"], fabry["id"]],
+        "genes_manuales": ["NPC1", "TP53"],
+    })
+    assert r.status_code == 201, r.text
+    detalle = await cliente.get(f"/medico/estudios/{r.json()['id']}", headers=medico)
+    assert {gen["simbolo"] for gen in detalle.json()["genes"]} == {"NPC1", "GLA", "TP53"}
+
+
+@pytest.mark.parametrize("falla_local", [False, True])
+async def test_recuperar_alta_si_apigen_acepto_pero_el_alta_local_fallo(
+    cliente: httpx.AsyncClient, demo: dict[RolUsuario, Usuario], session: AsyncSession,
+    adaptadores: Adaptadores, monkeypatch: pytest.MonkeyPatch, falla_local: bool,
+) -> None:
+    class RespuestaPerdida(BioinformaticaMock):
+        llamadas = 0
+
+        async def alta_patologia(self, **pedido: Any) -> None:
+            assert pedido["grupo_id"] == "grupo-prueba"
+            self.llamadas += 1
+            await super().alta_patologia(**pedido)
+            if self.llamadas == 1 and not falla_local:
+                raise ApigenNoDisponible()
+
+    monkeypatch.setattr(get_settings(), "apigen_grupo_id", "grupo-prueba")
+    falso = RespuestaPerdida()
+    adaptadores.bioinformatica = falso
+    if falla_local:
+        guardar_genes = patologias._guardar_genes
+
+        async def falla_al_guardar(*args: Any) -> Any:
+            if falso.llamadas == 1:
+                raise ErrorNegocio("FALLO_LOCAL", "Falló el guardado local.", 503)
+            return await guardar_genes(*args)
+
+        monkeypatch.setattr(patologias, "_guardar_genes", falla_al_guardar)
+    h = headers(demo[RolUsuario.GERENTE_MEDICO])
+    r = await cliente.post("/gerente/patologias", json=_alta(), headers=h)
+    if falla_local:
+        assert r.status_code == 503 and r.json()["code"] == "FALLO_LOCAL", r.text
+    else:
+        assert r.status_code == 502 and "NPC" in r.json()["message"], r.text
+    assert not await session.scalar(select(Patologia.id).where(Patologia.apigen_codigo == "NPC"))
+    for datos in (_alta(nombre="Otra patología"), _alta(apigen_codigo="FABRY")):
+        r = await cliente.post("/gerente/patologias", json=datos, headers=h)
+        assert r.status_code == 409 and r.json()["code"] == "CODIGO_APIGEN_EXISTENTE", r.text
+    r = await cliente.post("/gerente/patologias", json=_alta(), headers=h)
+    repetido = await cliente.post("/gerente/patologias", json=_alta(), headers=h)
+    assert r.status_code == repetido.status_code == 201, r.text
+    assert r.json()["id"] == repetido.json()["id"]
+    r = await cliente.post("/gerente/patologias", json=_alta(nombre="Otro nombre"), headers=h)
+    assert r.status_code == 409 and r.json()["code"] == "CODIGO_APIGEN_EXISTENTE"
+    assert await session.scalar(
+        select(func.count()).select_from(Patologia).where(Patologia.apigen_codigo == "NPC")
+    ) == 1
+    assert falso.llamadas == 2
+    assert falso.patologias_del_grupo == {("grupo-prueba", "NPC"): ["NPC1"]}
 
 
 @pytest.mark.parametrize(
@@ -66,7 +170,7 @@ async def test_alta_de_patologia_invalida(
     cliente: httpx.AsyncClient, demo: dict[RolUsuario, Usuario], cambios: dict[str, Any], code: str
 ) -> None:
     r = await cliente.post(
-        "/gerente/patologias", json=_patologia(**cambios), headers=headers(demo[RolUsuario.GERENTE_MEDICO])
+        "/gerente/patologias", json=_alta(**cambios), headers=headers(demo[RolUsuario.GERENTE_MEDICO])
     )
     assert r.json()["code"] == code
     assert r.status_code == (409 if code == "PATOLOGIA_EXISTENTE" else 422)
@@ -120,7 +224,7 @@ async def test_modificar_patologia_inexistente_o_nombre_de_otra(
 
 async def test_solo_gerente(cliente: httpx.AsyncClient, demo: dict[RolUsuario, Usuario]) -> None:
     r = await cliente.post(
-        "/gerente/patologias", json=_patologia(), headers=headers(demo[RolUsuario.MEDICO_TRATANTE])
+        "/gerente/patologias", json=_alta(), headers=headers(demo[RolUsuario.MEDICO_TRATANTE])
     )
     assert r.status_code == 403
 
