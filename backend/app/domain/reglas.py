@@ -170,9 +170,11 @@ def validar_slot(inicio: datetime, feriados: Collection[date], ahora: datetime) 
         )
 
 
-def momento_recordatorio(inicio: datetime) -> datetime:
-    """SUPUESTO S16: el recordatorio sale el día anterior al Turno a las 9:00 hora Argentina."""
+def momento_recordatorio(inicio: datetime, feriados: Collection[date]) -> datetime:
+    """S16: el día hábil anterior al Turno a las 9:00 hora Argentina."""
     dia_anterior = inicio.astimezone(TZ_AR).date() - timedelta(days=1)
+    while not es_dia_habil(dia_anterior, feriados):
+        dia_anterior -= timedelta(days=1)
     return datetime.combine(dia_anterior, APERTURA, tzinfo=TZ_AR).astimezone(UTC)
 
 

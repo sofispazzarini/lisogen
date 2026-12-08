@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ok } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
@@ -17,11 +17,27 @@ const { datos: centros } = usarCarga(() => ok(api.GET('/paciente/centros')))
 const centro = computed(() => centros.value?.find((c) => c.id === turno.value?.centro_id) ?? null)
 
 const cancelacion = usarAccion()
+const vencido = ref(true)
+watch(turno, (actual, _, alLimpiar) => {
+  let temporizador: number | undefined
+  function actualizar(): void {
+    const restante = actual ? Date.parse(actual.inicio) - Date.now() : 0
+    vencido.value = restante <= 0
+    if (restante > 0) {
+      temporizador = window.setTimeout(actualizar, Math.min(restante, 2_147_483_647))
+    }
+  }
+  actualizar()
+  alLimpiar(() => window.clearTimeout(temporizador))
+}, { immediate: true })
+const puedeCancelar = computed(() => turno.value?.estado === 'RESERVADO' && !vencido.value)
 /** E12: libera el horario y el Estudio vuelve a Pagado o Autorizado. */
 async function cancelar(): Promise<void> {
-  if (!turno.value || !window.confirm('¿Cancelás el Turno? Vas a poder sacar otro.')) return
+  const actual = turno.value
+  if (!actual || !puedeCancelar.value || Date.parse(actual.inicio) <= Date.now() ||
+    cancelacion.enCurso.value || !window.confirm('¿Cancelás el Turno? Vas a poder sacar otro.')) return
   const r = await cancelacion.ejecutar(() =>
-    ok(api.POST('/paciente/turnos/{turno_id}/cancelar', { params: { path: { turno_id: turno.value!.id } } })),
+    ok(api.POST('/paciente/turnos/{turno_id}/cancelar', { params: { path: { turno_id: actual.id } } })),
   )
   if (r) await router.push(`/paciente/estudios/${props.id}/turno`)
 }
@@ -36,7 +52,7 @@ async function cancelar(): Promise<void> {
       </div>
       <RouterLink :to="`/paciente/estudios/${id}`" class="boton">Volver al Estudio</RouterLink>
     </div>
-    <Alerta v-if="route.query.nuevo" tipo="exito">Reservamos tu Turno. Te vamos a mandar un recordatorio el día anterior.</Alerta>
+    <Alerta v-if="route.query.nuevo" tipo="exito">Reservamos tu Turno. El recordatorio se envía el día hábil anterior a las 9 o se encola al reservar si esa hora ya pasó.</Alerta>
     <Estado :cargando="cargando" :error="error">
       <div v-if="turno" class="grilla-2">
         <div class="tarjeta pagina">
@@ -47,7 +63,7 @@ async function cancelar(): Promise<void> {
             <a v-if="turno.consentimiento_url" class="boton" :href="turno.consentimiento_url" target="_blank" rel="noopener">Consentimiento informado (PDF)</a>
           </div>
           <Alerta v-if="cancelacion.error.value" tipo="error">{{ cancelacion.error.value }}</Alerta>
-          <button class="boton boton--peligro" type="button" :disabled="cancelacion.enCurso.value" @click="cancelar">Cancelar Turno</button>
+          <button v-if="puedeCancelar" class="boton boton--peligro" type="button" :disabled="cancelacion.enCurso.value" @click="cancelar">Cancelar Turno</button>
         </div>
         <MapaLeaflet
           v-if="centro"

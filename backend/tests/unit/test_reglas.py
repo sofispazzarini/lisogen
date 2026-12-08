@@ -186,9 +186,16 @@ def test_validar_slot_sin_tz() -> None:
         validar_slot(datetime(2026, 10, 26, 12, 0), set(), AHORA)
 
 
-def test_recordatorio_dia_anterior() -> None:
-    r = momento_recordatorio(_ar(LUNES, 10, 0))
-    assert r.astimezone(TZ_AR) == _ar(date(2026, 10, 25), 9, 0)
+@pytest.mark.parametrize(
+    ("feriados", "esperado"),
+    [
+        (set(), date(2026, 10, 23)),
+        ({date(2026, 10, 22), date(2026, 10, 23)}, date(2026, 10, 21)),
+    ],
+)
+def test_recordatorio_dia_habil_anterior(feriados: set[date], esperado: date) -> None:
+    r = momento_recordatorio(_ar(LUNES, 10, 0), feriados)
+    assert r.astimezone(TZ_AR) == _ar(esperado, 9, 0)
 
 
 def test_retiro_fedex() -> None:

@@ -5,7 +5,7 @@ import { api, ok, type Esquemas } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import Estado from '@/components/Estado.vue'
 import MapaLeaflet, { type Marcador } from '@/components/MapaLeaflet.vue'
-import { usarAccion, usarCarga } from '@/utils/composables'
+import { mensajeDeError, usarAccion, usarCarga } from '@/utils/composables'
 import { diaLargo, hora, isoDiaAR, sumarDias } from '@/utils/formato'
 
 const props = defineProps<{ id: string }>()
@@ -21,6 +21,9 @@ const hoy = isoDiaAR(new Date())
 const dia = ref(sumarDias(hoy, 1))
 const agenda = ref<Esquemas['AgendaDia'] | null>(null)
 const elegido = ref<string | null>(null)
+const cargandoAgenda = ref(false)
+const errorAgenda = ref<string | null>(null)
+let consultaAgenda = 0
 const centro = computed(() => centros.value?.find((c) => c.id === centroId.value) ?? null)
 
 const marcadores = computed<Marcador[]>(() =>
@@ -35,23 +38,43 @@ const marcadores = computed<Marcador[]>(() =>
 )
 
 async function cargarAgenda(): Promise<void> {
+  const consulta = ++consultaAgenda
+  const centroActual = centroId.value
+  const fecha = dia.value
+  agenda.value = null
   elegido.value = null
-  if (!centroId.value) return
-  agenda.value = await ok(
-    api.GET('/paciente/centros/{centro_id}/agenda', { params: { path: { centro_id: centroId.value }, query: { fecha: dia.value } } }),
-  )
+  errorAgenda.value = null
+  cargandoAgenda.value = !!centroActual && !!fecha
+  if (!centroActual || !fecha) return
+  try {
+    const resultado = await ok(api.GET('/paciente/centros/{centro_id}/agenda', {
+      params: { path: { centro_id: centroActual }, query: { fecha } },
+    }))
+    if (consulta === consultaAgenda) agenda.value = resultado
+  } catch (e) {
+    if (consulta === consultaAgenda) errorAgenda.value = mensajeDeError(e)
+  } finally {
+    if (consulta === consultaAgenda) cargandoAgenda.value = false
+  }
 }
-watch([centroId, dia], () => void cargarAgenda())
+watch([centroId, dia], () => void cargarAgenda(), { flush: 'sync' })
 
 const { enCurso, error: errorReserva, ejecutar } = usarAccion()
+const puedeReservar = computed(() =>
+  habilitado.value && !enCurso.value && !cargandoAgenda.value &&
+  agenda.value?.slots.some((slot) => slot.libre && slot.inicio === elegido.value),
+)
 /** E11: reserva el Turno; se generan la orden de extracción y el consentimiento informado. */
 async function reservar(): Promise<void> {
-  if (!centroId.value || !elegido.value) return
+  const centroActual = centroId.value
+  const inicio = elegido.value
+  if (!puedeReservar.value || !centroActual || !inicio) return
+  const consulta = consultaAgenda
   const r = await ejecutar(() =>
-    ok(api.POST('/paciente/turnos', { body: { estudio_id: estudioId.value, centro_id: centroId.value!, inicio: elegido.value! } })),
+    ok(api.POST('/paciente/turnos', { body: { estudio_id: estudioId.value, centro_id: centroActual, inicio } })),
   )
   if (r) await router.push(`/paciente/estudios/${props.id}/mi-turno?nuevo=1`)
-  else await cargarAgenda()
+  else if (consulta === consultaAgenda) await cargarAgenda()
 }
 </script>
 
@@ -89,6 +112,12 @@ async function reservar(): Promise<void> {
             <button class="boton boton--chico" type="button" :disabled="dia >= sumarDias(hoy, 30)" @click="dia = sumarDias(dia, 1)">Siguiente ›</button>
           </div>
           <p v-if="!centroId" class="suave">Primero elegí un Centro.</p>
+          <p v-else-if="!dia" class="suave">Elegí un día.</p>
+          <p v-else-if="cargandoAgenda" role="status">Cargando horarios…</p>
+          <div v-else-if="errorAgenda" class="fila">
+            <Alerta tipo="error">{{ errorAgenda }}</Alerta>
+            <button class="boton" type="button" @click="cargarAgenda">Reintentar</button>
+          </div>
           <template v-else-if="agenda">
             <p v-if="!agenda.slots.length" class="vacio">No hay Turnos ese día (fin de semana, feriado o fuera de la ventana de 30 días).</p>
             <template v-else>
@@ -111,7 +140,7 @@ async function reservar(): Promise<void> {
             </template>
           </template>
           <Alerta v-if="errorReserva" tipo="error">{{ errorReserva }}</Alerta>
-          <button class="boton boton--primario" type="button" :disabled="enCurso || !elegido" @click="reservar">
+          <button class="boton boton--primario" type="button" :disabled="!puedeReservar" @click="reservar">
             {{ elegido ? `Reservar ${hora(elegido)} en ${centro?.nombre}` : 'Reservar Turno' }}
           </button>
         </div>
