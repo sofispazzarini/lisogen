@@ -1,10 +1,11 @@
 """E23 Consultar Orden del Día, E24 Recolectar Muestras, posición del Transportista y E19 Seguir Muestra."""
 
+import logging
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -27,12 +28,15 @@ from app.models import (
     Turno,
     Usuario,
 )
+from app.models.logistica import GeneracionSinOrden
 from app.schemas.comun import CentroSalida
 from app.schemas.roles import DestinoSalida, MuestraSalida, OrdenDelDiaSalida, ParadaSalida, UbicacionMuestra
 from app.services.comun import ahora, feriados
+from app.services.muestras import registrar_cambio_estado
 from app.services.transiciones import transicionar
 
 COREA: Final = (Decimal("37.566500"), Decimal("126.978000"))  # Seúl: secuenciación del exoma
+log = logging.getLogger(__name__)
 
 
 def hoy() -> date:
@@ -67,6 +71,8 @@ async def crear_orden(
 ) -> OrdenDelDia | None:
     """Orden del Día de un Transportista: Centros de su provincia con Muestras Listas para Retirar,
     en el orden que devuelve el módulo de optimización. No se regenera si ya existe (S8)."""
+    # Serializa la consulta y la escritura con otro job o reintento del mismo transportista.
+    await session.get(Transportista, transportista.usuario_id, with_for_update=True, populate_existing=True)
     existente = await session.scalar(
         select(OrdenDelDia).where(
             OrdenDelDia.transportista_id == transportista.usuario_id, OrdenDelDia.fecha == fecha
@@ -74,6 +80,38 @@ async def crear_orden(
     )
     if existente is not None:
         return None
+    resultado = await session.get(
+        GeneracionSinOrden, (transportista.usuario_id, fecha), populate_existing=True
+    )
+    if resultado is not None and not resultado.fallida:
+        return None
+
+    fallida = False
+    try:
+        async with session.begin_nested():
+            orden = await _generar_recorrido(session, ints, transportista, fecha)
+    except Exception:
+        log.exception(
+            "Falló la generación de la orden para transportista %s el %s", transportista.usuario_id, fecha
+        )
+        orden = None
+        fallida = True
+
+    if orden is not None:
+        if resultado is not None:
+            await session.delete(resultado)
+    elif resultado is None:
+        session.add(GeneracionSinOrden(
+            transportista_id=transportista.usuario_id, fecha=fecha, fallida=fallida, actualizada_at=ahora()
+        ))
+    else:
+        resultado.fallida, resultado.actualizada_at = fallida, ahora()
+    return orden
+
+
+async def _generar_recorrido(
+    session: AsyncSession, ints: Integraciones, transportista: Transportista, fecha: date
+) -> OrdenDelDia | None:
     centros = list(
         await session.scalars(
             select(CentroExtraccion)
@@ -130,16 +168,42 @@ async def generar_ordenes_del_dia(
 
 async def orden_de(session: AsyncSession, usuario: Usuario, fecha: date) -> OrdenDelDia:
     await _transportista(session, usuario)
-    orden = await session.scalar(
-        select(OrdenDelDia).where(OrdenDelDia.transportista_id == usuario.id, OrdenDelDia.fecha == fecha)
-    )
-    if orden is None:
+    # Misma lectura para la orden y el intento anterior, aunque termine un reintento a la vez.
+    orden, resultado = (
+        await session.execute(
+            select(OrdenDelDia, GeneracionSinOrden)
+            .select_from(Transportista)
+            .outerjoin(
+                OrdenDelDia,
+                and_(OrdenDelDia.transportista_id == Transportista.usuario_id, OrdenDelDia.fecha == fecha),
+            )
+            .outerjoin(
+                GeneracionSinOrden,
+                and_(
+                    GeneracionSinOrden.transportista_id == Transportista.usuario_id,
+                    GeneracionSinOrden.fecha == fecha,
+                ),
+            )
+            .where(Transportista.usuario_id == usuario.id)
+        )
+    ).one()
+    if orden is not None:
+        return orden
+    if not es_dia_habil(fecha, await feriados(session, fecha, fecha)):
         raise ErrorNegocio(
-            "SIN_ORDEN_DEL_DIA",
-            "Hoy no tenés Orden del Día: es feriado o no hay Muestras para retirar en tu provincia.",
+            "ORDEN_DIA_NO_HABIL", "No se genera Orden del Día los fines de semana ni los feriados.", 404
+        )
+    if resultado is None:
+        raise ErrorNegocio("ORDEN_PENDIENTE", "La Orden del Día todavía está pendiente de generación.", 404)
+    if resultado.fallida:
+        raise ErrorNegocio(
+            "ORDEN_GENERACION_FALLIDA",
+            "Falló la generación de la Orden del Día. Consultá con el Laboratorio.",
             404,
         )
-    return orden
+    raise ErrorNegocio(
+        "ORDEN_SIN_MUESTRAS", "Al generar la Orden del Día no había muestras listas en tu provincia.", 404
+    )
 
 
 async def orden_del_dia(
@@ -158,9 +222,11 @@ async def orden_del_dia(
     )
     paradas = []
     for parada, centro in filas:
-        listas = await session.scalar(
-            select(func.count()).select_from(_muestras_listas_en(centro.id).subquery())
-        )
+        listas = 0
+        if parada.estado == EstadoParada.PENDIENTE:
+            listas = await session.scalar(
+                select(func.count()).select_from(_muestras_listas_en(centro.id).subquery())
+            ) or 0
         paradas.append(
             ParadaSalida(
                 id=parada.id,
@@ -174,7 +240,7 @@ async def orden_del_dia(
                     latitud=centro.latitud,
                     longitud=centro.longitud,
                 ),
-                muestras_listas=int(listas or 0),
+                muestras_listas=int(listas),
                 recogido_at=parada.recogido_at,
             )
         )
@@ -217,7 +283,7 @@ async def recolectar(
     """Marca el Centro como recogido y pasa sus Muestras a En camino al Laboratorio Central.
     El recorrido es fijo (S8): las paradas se recolectan en el orden de la Orden del Día."""
     orden = await orden_de(session, usuario, fecha or hoy())
-    parada = await session.get(OrdenDelDiaParada, parada_id, with_for_update=True)
+    parada = await session.get(OrdenDelDiaParada, parada_id, with_for_update=True, populate_existing=True)
     if parada is None or parada.orden_id != orden.id:
         raise NoEncontrado("parada", "la")
     if parada.estado == EstadoParada.RECOGIDO:
@@ -233,8 +299,17 @@ async def recolectar(
         )
     momento = ahora()
     parada.estado, parada.recogido_at = EstadoParada.RECOGIDO, momento
-    muestras = list(await session.scalars(_muestras_listas_en(parada.centro_id).with_for_update()))
+    # Este SELECT fija qué muestras entran en el retiro. Una extracción que confirme
+    # después queda LISTO_PARA_RETIRAR y se considera en la próxima orden.
+    muestras = list(await session.scalars(
+        _muestras_listas_en(parada.centro_id).order_by(Muestra.id).with_for_update(of=Muestra)
+        .execution_options(populate_existing=True)
+    ))
     for m in muestras:
+        registrar_cambio_estado(
+            session, m.id, m.estado, EstadoMuestra.EN_CAMINO_LAB_CENTRAL,
+            usuario_id=usuario.id, momento=momento,
+        )
         m.estado, m.parada_id, m.recolectada_at = EstadoMuestra.EN_CAMINO_LAB_CENTRAL, parada.id, momento
         estudio = await session.get(Estudio, m.estudio_id)
         assert estudio is not None

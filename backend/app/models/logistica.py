@@ -17,6 +17,18 @@ class OrdenDelDia(Base):
     llegada_lab_at: Mapped[datetime | None]
 
 
+class GeneracionSinOrden(Base):
+    """Resultado de un intento que terminó sin una orden disponible."""
+
+    __tablename__ = "generacion_sin_orden"
+    transportista_id: Mapped[int] = mapped_column(
+        ForeignKey("transportista.usuario_id", ondelete="CASCADE"), primary_key=True
+    )
+    fecha: Mapped[date] = mapped_column(primary_key=True)
+    fallida: Mapped[bool]
+    actualizada_at: Mapped[datetime]
+
+
 class OrdenDelDiaParada(Base):
     __tablename__ = "orden_del_dia_parada"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -63,6 +75,16 @@ class Muestra(Base):
     recolectada_at: Mapped[datetime | None]
     llegada_lab_at: Mapped[datetime | None]
     lote_id: Mapped[int | None] = mapped_column(ForeignKey("lote.id"))
+
+
+class MuestraEstadoHistorial(Base):
+    __tablename__ = "muestra_estado_historial"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    muestra_id: Mapped[int] = mapped_column(ForeignKey("muestra.id"), index=True)
+    estado_anterior: Mapped[EstadoMuestra | None] = mapped_column(pg_enum(EstadoMuestra, "estado_muestra"))
+    estado_nuevo: Mapped[EstadoMuestra] = mapped_column(pg_enum(EstadoMuestra, "estado_muestra"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
+    created_at: Mapped[datetime]
 
 
 class PosicionTransportista(Base):

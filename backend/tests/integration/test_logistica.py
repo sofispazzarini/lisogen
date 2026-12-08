@@ -1,12 +1,13 @@
 """E23 Orden del Día, E24 Recolectar, E19 Seguir Muestra, E25 Confirmar llegada (Lotes) y E20 FedEx."""
 
+import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app import security
 from app.config import get_settings
@@ -20,8 +21,9 @@ from app.domain.enums import (
 from app.domain.errores import ErrorNegocio
 from app.domain.reglas import TZ_AR
 from app.integrations import mock
-from app.integrations.ports import RetiroFedex
+from app.integrations.ports import Parada, Punto, RetiroFedex
 from app.integrations.registro import Adaptadores, Integraciones
+from app.integrations.rutas_api import ErrorRutasApi, RutasApi
 from app.models import (
     Archivo,
     CentroExtraccion,
@@ -35,10 +37,14 @@ from app.models import (
     Paciente,
     SolicitudReextraccion,
     Transportista,
+    Turno,
     Usuario,
 )
+from app.models.logistica import MuestraEstadoHistorial
+from app.seed.cargar import vaciar
 from app.services import logistica
 from app.services.comun import ahora
+from app.services.extracciones import registrar_extraccion
 from tests import factories, flujos
 from tests.factories import headers
 from tests.flujos import ok
@@ -128,11 +134,19 @@ async def test_sin_orden_en_feriado_ni_sin_muestras(
     session: AsyncSession,
     adaptadores: Adaptadores,
     demo: dict[RolUsuario, Usuario],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ints = Integraciones(session, adaptadores)
     dia = await flujos.proximo_dia_habil(session)
+    monkeypatch.setattr(logistica, "hoy", lambda: dia)
+    h = headers(demo[RolUsuario.TRANSPORTISTA])
+    r = await cliente.get("/transportista/orden-del-dia", headers=h)
+    assert r.status_code == 404 and r.json()["code"] == "ORDEN_PENDIENTE"
     assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []  # no hay Muestras listas
+    r = await cliente.get("/transportista/orden-del-dia", headers=h)
+    assert r.status_code == 404 and r.json()["code"] == "ORDEN_SIN_MUESTRAS"
     await _lista(session, demo, "Palermo")
+    assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []  # una muestra tardía espera
     session.add(Feriado(fecha=dia, descripcion="Feriado de prueba"))
     await session.flush()
     assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []  # E23 excepción
@@ -144,8 +158,38 @@ async def test_sin_orden_en_feriado_ni_sin_muestras(
     assert len(generadas) == 1
     assert await logistica.generar_ordenes_del_dia(session, ints, otro) == []  # no se regenera (S8)
 
-    r = await cliente.get("/transportista/orden-del-dia", headers=headers(demo[RolUsuario.TRANSPORTISTA]))
-    assert r.status_code == 404 and r.json()["code"] == "SIN_ORDEN_DEL_DIA"
+    r = await cliente.get("/transportista/orden-del-dia", headers=h)
+    assert r.status_code == 404 and r.json()["code"] == "ORDEN_DIA_NO_HABIL"
+
+
+async def test_generacion_fallida_reintenta_con_respaldo(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    adaptadores: Adaptadores,
+    demo: dict[RolUsuario, Usuario],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class OptimizadorCaido(RutasApi):
+        async def _ordenar(self, origen: Punto, paradas: list[Parada], destino: Punto) -> list[int]:
+            raise ErrorRutasApi("Fallo de prueba")
+
+    dia = await flujos.proximo_dia_habil(session)
+    monkeypatch.setattr(logistica, "hoy", lambda: dia)
+    for centro in ("Palermo", "Caballito", "Belgrano"):
+        await _lista(session, demo, centro)
+    ints = Integraciones(session, adaptadores)
+    h = headers(demo[RolUsuario.TRANSPORTISTA])
+    adaptadores.rutas = OptimizadorCaido(get_settings())
+    assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []
+    r = await cliente.get("/transportista/orden-del-dia", headers=h)
+    assert r.status_code == 404 and r.json()["code"] == "ORDEN_GENERACION_FALLIDA"
+
+    adaptadores.rutas = OptimizadorCaido(get_settings(), respaldo=mock.OptimizacionRutasMock())
+    assert len(await logistica.generar_ordenes_del_dia(session, ints, dia)) == 1
+    assert await logistica.generar_ordenes_del_dia(session, ints, dia) == []
+    orden = await ok(await cliente.get("/transportista/orden-del-dia", headers=h))
+    assert len(orden["paradas"]) == 3
+    assert await session.scalar(select(func.count()).select_from(OrdenDelDia)) == 1
 
 
 # --- E24 Recolectar y E19 Seguir Muestra -------------------------------------------------------
@@ -194,6 +238,14 @@ async def test_recolectar_en_orden_y_seguir_muestra(
         f"/transportista/paradas/{primera['id']}/recolectar", headers=headers(transportista)
     )
     assert r.json()["code"] == "PARADA_RECOGIDA"
+    historial = list(await session.scalars(
+        select(MuestraEstadoHistorial).where(MuestraEstadoHistorial.muestra_id == mid)
+    ))
+    assert len(historial) == 1
+    assert historial[0].estado_anterior == EstadoMuestra.LISTO_PARA_RETIRAR
+    assert historial[0].estado_nuevo == EstadoMuestra.EN_CAMINO_LAB_CENTRAL
+    assert historial[0].usuario_id == transportista.id
+    assert historial[0].created_at == datetime.fromisoformat(orden["paradas"][0]["recogido_at"])
 
     assert await flujos.estado(cliente, admin, palermo.id) == "EN_CAMINO_LAB_CENTRAL"
     assert await flujos.estado(cliente, admin, caballito.id) == "LISTO_PARA_RETIRAR"
@@ -214,6 +266,75 @@ async def test_recolectar_en_orden_y_seguir_muestra(
         "/transportista/posicion", json={"latitud": "-95", "longitud": "0"}, headers=headers(transportista)
     )
     assert r.status_code == 422
+
+
+async def test_muestras_tardias_en_centro_pendiente_o_fuera_del_recorrido(
+    session: AsyncSession, adaptadores: Adaptadores, demo: dict[RolUsuario, Usuario]
+) -> None:
+    transportista = demo[RolUsuario.TRANSPORTISTA]
+    await _lista(session, demo, "Palermo")
+    await _orden_de_hoy(session, adaptadores, demo)
+    dentro = await _lista(session, demo, "Palermo")
+    fuera = await _lista(session, demo, "Caballito")
+    hoy = await logistica.orden_del_dia(session, transportista)
+    assert len(hoy.paradas) == 1 and hoy.paradas[0].muestras_listas == 2
+    assert await logistica.recolectar(session, transportista, hoy.paradas[0].id) == 2
+    tarde = await _lista(session, demo, "Palermo")
+    hoy = await logistica.orden_del_dia(session, transportista)
+    assert hoy.paradas[0].muestras_listas == 0
+    await session.refresh(dentro)
+    assert dentro.estado == EstadoEstudio.EN_CAMINO_LAB_CENTRAL
+    assert fuera.estado == tarde.estado == EstadoEstudio.LISTO_PARA_RETIRAR
+    manana = await flujos.proximo_dia_habil(session)
+    await logistica.generar_ordenes_del_dia(session, Integraciones(session, adaptadores), manana)
+    proxima = await logistica.orden_del_dia(session, transportista, manana)
+    assert {p.centro.nombre: p.muestras_listas for p in proxima.paradas} == {
+        "Centro de Extracción Palermo": 1, "Centro de Extracción Caballito": 1,
+    }
+
+
+async def test_extraccion_concurrente_pendiente_al_confirmar_retiro(
+    engine: AsyncEngine, adaptadores: Adaptadores,
+) -> None:
+    async with AsyncSession(engine, expire_on_commit=False) as retiro:
+        try:
+            demo = await factories.seed(retiro)
+            transportista = demo[RolUsuario.TRANSPORTISTA]
+            await _lista(retiro, demo, "Palermo")
+            await _orden_de_hoy(retiro, adaptadores, demo)
+            orden = await logistica.orden_del_dia(retiro, transportista)
+            medico = demo[RolUsuario.MEDICO_TRATANTE]
+            paciente = await factories.paciente(retiro, medico)
+            estudio = await factories.estudio_en(
+                retiro, paciente, medico, EstadoEstudio.TURNO_SACADO,
+                centro_id=await _centro(retiro, "Palermo"),
+            )
+            turno = Turno(
+                estudio_id=estudio.id,
+                centro_id=await _centro(retiro, "Palermo"),
+                inicio=datetime.fromisoformat(flujos.slot(await flujos.proximo_dia_habil(retiro), 10)),
+            )
+            retiro.add(turno)
+            await retiro.commit()
+
+            async with AsyncSession(engine, expire_on_commit=False) as extraccion:
+                tardia = await registrar_extraccion(extraccion, turno.id, Decimal("4"))
+                # La muestra existe en la transacción del centro, aún sin confirmar.
+                assert await asyncio.wait_for(
+                    logistica.recolectar(retiro, transportista, orden.paradas[0].id), timeout=5,
+                ) == 1
+                await retiro.commit()
+                await extraccion.commit()
+                await extraccion.refresh(tardia)
+                assert tardia.estado == EstadoMuestra.LISTO_PARA_RETIRAR and tardia.parada_id is None
+            manana = await flujos.proximo_dia_habil(retiro)
+            await logistica.generar_ordenes_del_dia(retiro, Integraciones(retiro, adaptadores), manana)
+            proxima = await logistica.orden_del_dia(retiro, transportista, manana)
+            assert len(proxima.paradas) == 1 and proxima.paradas[0].muestras_listas == 1
+        finally:
+            await retiro.rollback()
+            await vaciar(retiro)
+            await retiro.commit()
 
 
 # --- E25 Confirmar llegada --------------------------------------------------------------------
