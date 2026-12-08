@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Integer, SmallInteger, func
+from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, func
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,6 +16,7 @@ class Notificacion(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
     estudio_id: Mapped[int | None] = mapped_column(ForeignKey("estudio.id"))
+    turno_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("turno.id"), index=True)
     canal: Mapped[CanalNotif] = mapped_column(pg_enum(CanalNotif, "canal_notif"))
     asunto: Mapped[str]
     cuerpo: Mapped[str]

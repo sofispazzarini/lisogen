@@ -2,14 +2,15 @@
 
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import EstadoEstudio, EstadoTurno, TipoArchivo, TipoEstudio
+from app.domain.enums import CanalNotif, EstadoEstudio, EstadoTurno, TipoArchivo, TipoEstudio
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.domain.estados import HABILITANTES
 from app.domain.reglas import (
+    MAX_INASISTENCIAS,
     TZ_AR,
     VENTANA_RESERVA_DIAS,
     es_dia_habil,
@@ -25,6 +26,7 @@ from app.models import (
     Estudio,
     EstudioGen,
     Muestra,
+    Notificacion,
     Paciente,
     Provincia,
     Turno,
@@ -33,12 +35,35 @@ from app.models import (
 from app.schemas.comun import CentroSalida, TurnoSalida
 from app.schemas.roles import AgendaDia, Slot, TurnoEntrada
 from app.services import consultas
-from app.services.comun import ahora, feriados, guardar_archivo
+from app.services.comun import ahora, feriados, guardar_archivo, notificar
 from app.services.estudios import estudio_del_paciente
 from app.services.finanzas import perder_pago
 from app.services.transiciones import transicionar, volver_a_habilitante
 
 OCUPAN_SLOT = (EstadoTurno.RESERVADO, EstadoTurno.REALIZADO)
+
+
+def encolar_recordatorio(
+    session: AsyncSession, turno: Turno, estudio: Estudio, paciente: Paciente, centro: CentroExtraccion
+) -> bool:
+    """Consume la programación junto con el alta de los avisos, en la misma transacción."""
+    turno.recordatorio_at = None
+    if paciente.usuario_id is None:
+        return False
+    cuando = turno.inicio.astimezone(TZ_AR).strftime("%d/%m a las %H:%M")
+    notificar(
+        session,
+        paciente.usuario_id,
+        f"Recordatorio: Turno de extracción el {cuando}",
+        f"Te esperamos en {centro.nombre} ({centro.direccion}) para el Estudio {estudio.codigo}. "
+        "Llevá tu DNI, la orden de extracción y el consentimiento informado firmado. "
+        f"Al acumular {MAX_INASISTENCIAS} inasistencias, el estudio vuelve a Por Pagar. "
+        "Si tenés un pago vigente, ese pago se anula. "
+        "Si tenés cobertura total y no hay un pago vigente, cambia el estado del estudio.",
+        estudio.id,
+        turno_id=turno.id,
+    )
+    return True
 
 
 async def centros(session: AsyncSession) -> list[CentroSalida]:
@@ -138,7 +163,8 @@ async def sacar_turno(
         )
     centro = await _centro_activo(session, datos.centro_id)
     dia = datos.inicio.astimezone(TZ_AR).date()
-    validar_slot(datos.inicio, await feriados(session, dia, dia), ahora())
+    no_habiles = await feriados(session, date.min, dia)
+    validar_slot(datos.inicio, no_habiles, ahora())
     if await consultas.turno_activo(session, estudio.id) is not None:
         raise Conflicto("TURNO_ACTIVO", "El Estudio ya tiene un Turno reservado.")
     ocupado = await session.scalar(
@@ -153,7 +179,7 @@ async def sacar_turno(
         estudio_id=estudio.id,
         centro_id=centro.id,
         inicio=datos.inicio,
-        recordatorio_at=momento_recordatorio(datos.inicio),
+        recordatorio_at=momento_recordatorio(datos.inicio, no_habiles),
     )
     session.add(turno)
     try:
@@ -192,13 +218,16 @@ async def sacar_turno(
     await transicionar(
         session, estudio, EstadoEstudio.TURNO_SACADO, usuario, f"Turno en {centro.nombre} el {cuando}"
     )
+    momento = ahora()
+    if turno.recordatorio_at is not None and turno.recordatorio_at <= momento < turno.inicio:
+        encolar_recordatorio(session, turno, estudio, paciente, centro)
     return await consultas.turno_salida(session, ints, turno)
 
 
 async def _turno_del_paciente(
     session: AsyncSession, usuario: Usuario, turno_id: int
 ) -> tuple[Turno, Estudio]:
-    turno = await session.get(Turno, turno_id)
+    turno = await session.get(Turno, turno_id, with_for_update=True, populate_existing=True)
     if turno is None:
         raise NoEncontrado("Turno")
     estudio = await estudio_del_paciente(session, usuario, turno.estudio_id)
@@ -220,9 +249,18 @@ async def cancelar_turno(session: AsyncSession, usuario: Usuario, turno_id: int)
     turno, estudio = await _turno_del_paciente(session, usuario, turno_id)
     if turno.estado != EstadoTurno.RESERVADO:
         raise Conflicto("TURNO_NO_RESERVADO", "Ese Turno ya no está reservado.")
-    if turno.inicio <= ahora():
+    momento = ahora()
+    if turno.inicio <= momento:
         raise Conflicto("TURNO_PASADO", "No se puede cancelar un Turno que ya empezó.")
-    turno.estado, turno.cancelado_at = EstadoTurno.CANCELADO, ahora()
+    turno.estado, turno.cancelado_at = EstadoTurno.CANCELADO, momento
+    turno.recordatorio_at = None
+    await session.execute(
+        delete(Notificacion).where(
+            Notificacion.turno_id == turno.id,
+            Notificacion.canal == CanalNotif.MAIL,
+            Notificacion.enviada_at.is_(None),
+        )
+    )
     return await volver_a_habilitante(session, estudio, usuario, "Turno cancelado por el Paciente")
 
 

@@ -111,7 +111,7 @@ async def test_sacar_turno_genera_documentos_y_recordatorio(
     paciente, admin = demo[RolUsuario.PACIENTE], demo[RolUsuario.ADMINISTRATIVO]
     eid = await _estudio_pagado(cliente, session, demo)
     cid = await _centro(session)
-    dia = await flujos.proximo_dia_habil(session, 2)
+    dia = await flujos.proximo_dia_habil(session, 7)
     turno = await flujos.sacar_turno(cliente, paciente, eid, cid, flujos.slot(dia, 10, 15))
 
     assert turno["estado"] == "RESERVADO" and turno["centro_nombre"] == "Centro de Extracción Palermo"
@@ -122,7 +122,7 @@ async def test_sacar_turno_genera_documentos_y_recordatorio(
     t = await session.get(Turno, turno["id"])
     assert t is not None and t.recordatorio_at is not None
     recordatorio = t.recordatorio_at.astimezone(TZ_AR)
-    assert recordatorio.date() == dia - timedelta(days=1) and recordatorio.hour == 9
+    assert recordatorio.date() < dia and recordatorio.weekday() < 5 and recordatorio.hour == 9
 
     agenda = await ok(
         await cliente.get(

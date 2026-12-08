@@ -323,3 +323,18 @@ def test_migracion_0010_conserva_relaciones_y_vincula_patologias_base(mig: str) 
     assert _scalar(mig, "SELECT apigen_codigo FROM patologia WHERE id=10") == "MPS1"
     assert _scalar(mig, "SELECT apigen_codigo IS NULL FROM patologia WHERE id=11") is True
     assert _scalar(mig, "SELECT gen_id FROM patologia_gen WHERE patologia_id=10") == 15
+
+
+def test_migracion_0011_vincula_recordatorios_desde_apigen(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0010_patologia_apigen")
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0011_recordatorio_turno"
+    assert _scalar(
+        mig,
+        "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_schema='public' AND table_name='notificacion' AND column_name='turno_id'",
+    ) == "YES"
+    assert _scalar(
+        mig, "SELECT confrelid = 'turno'::regclass FROM pg_constraint WHERE conname='fk_notificacion_turno'"
+    ) is True

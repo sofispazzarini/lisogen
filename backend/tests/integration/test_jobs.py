@@ -1,6 +1,6 @@
 """Tareas programadas: Orden del Día, cierre de jornada, recordatorios, despacho de mails y FedEx."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.domain.enums import (
     CanalNotif,
+    ConceptoMov,
     EstadoEstudio,
     EstadoLote,
     EstadoTurno,
@@ -36,9 +37,12 @@ from app.models import (
     Gen,
     IntegracionLog,
     Lote,
+    MovimientoFinanciero,
     Muestra,
     Notificacion,
+    ObraSocial,
     OrdenDelDia,
+    Paciente,
     Turno,
     Usuario,
 )
@@ -60,11 +64,21 @@ def ints(session: AsyncSession, adaptadores: Adaptadores) -> Integraciones:
 
 
 async def _con_turno(
-    session: AsyncSession, ints: Integraciones, demo: dict[RolUsuario, Usuario], hora: int = 10
+    session: AsyncSession,
+    ints: Integraciones,
+    demo: dict[RolUsuario, Usuario],
+    hora: int = 10,
+    *,
+    inicio: datetime | None = None,
+    cobertura_total: bool = False,
 ) -> tuple[Estudio, Turno]:
     """Estudio pagado con un Turno reservado para el próximo día hábil, por los servicios reales."""
     medico, admin = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.ADMINISTRATIVO]
-    p = await factories.paciente(session, medico)
+    os_id = None
+    if cobertura_total:
+        os_id = await session.scalar(select(ObraSocial.id).where(ObraSocial.codigo_externo == "IOMA"))
+        assert os_id is not None
+    p = await factories.paciente(session, medico, obra_social_id=os_id)
     cuenta = await session.get(Usuario, p.usuario_id)
     assert cuenta is not None
     estudio = await factories.estudio(session, p, medico)
@@ -72,11 +86,16 @@ async def _con_turno(
     assert gla is not None
     session.add(EstudioGen(estudio_id=estudio.id, gen_id=gla.id, origen=OrigenGen.API_PATOLOGIA))
     await finanzas.emitir_presupuesto(session, ints, admin, estudio)
-    await finanzas.pagar(session, cuenta, estudio)
+    if cobertura_total:
+        await finanzas.registrar_autorizacion(session, ints, admin, estudio)
+        assert estudio.estado == EstadoEstudio.AUTORIZADO
+    else:
+        await finanzas.pagar(session, cuenta, estudio)
     centro = await session.scalar(select(CentroExtraccion.id).order_by(CentroExtraccion.id).limit(1))
     assert centro is not None
-    dia = await flujos.proximo_dia_habil(session)
-    inicio = datetime(dia.year, dia.month, dia.day, hora, 0, tzinfo=TZ_AR)
+    if inicio is None:
+        dia = await flujos.proximo_dia_habil(session, 7)
+        inicio = datetime(dia.year, dia.month, dia.day, hora, 0, tzinfo=TZ_AR)
     salida = await turnos.sacar_turno(
         session, ints, cuenta, TurnoEntrada(estudio_id=estudio.id, centro_id=centro, inicio=inicio)
     )
@@ -141,20 +160,21 @@ async def test_cierre_de_jornada_marca_ausentes(
 
 
 async def test_recordatorio_del_dia_anterior(
-    session: AsyncSession, ints: Integraciones, demo: dict[RolUsuario, Usuario]
+    session: AsyncSession, ints: Integraciones, demo: dict[RolUsuario, Usuario],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    estudio, turno = await _con_turno(session, ints, demo)
-    programado = turno.recordatorio_at
-    assert programado is not None
-    await session.execute(
-        update(Turno).where(Turno.id == turno.id).values(recordatorio_at=ahora() + timedelta(hours=1))
-    )
+    session.add_all([
+        Feriado(fecha=date(2026, 10, 22), descripcion="Feriado ficticio"),
+        Feriado(fecha=date(2026, 10, 23), descripcion="Feriado ficticio"),
+    ])
+    reserva = datetime(2026, 10, 21, 8, tzinfo=TZ_AR)
+    monkeypatch.setattr(turnos, "ahora", lambda: reserva)
+    monkeypatch.setattr(tareas, "ahora", lambda: reserva)
+    estudio, turno = await _con_turno(session, ints, demo, inicio=datetime(2026, 10, 26, 10, tzinfo=TZ_AR))
+    assert turno.recordatorio_at == reserva + timedelta(hours=1)
     assert await tareas.enviar_recordatorios(session, ints) == 0  # todavía no es el momento
 
-    await session.execute(
-        update(Turno).where(Turno.id == turno.id).values(recordatorio_at=ahora() - timedelta(minutes=1))
-    )
-    await session.refresh(turno)
+    monkeypatch.setattr(tareas, "ahora", lambda: reserva + timedelta(hours=1))
     assert await tareas.enviar_recordatorios(session, ints) == 1
     assert await tareas.enviar_recordatorios(session, ints) == 0  # no se repite
     aviso = await session.scalar(
@@ -165,6 +185,66 @@ async def test_recordatorio_del_dia_anterior(
         )
     )
     assert aviso is not None and estudio.codigo in aviso.cuerpo
+    assert aviso.turno_id == turno.id
+
+
+@pytest.mark.parametrize(("minuto", "cobertura_total"), [(0, False), (30, True)])
+async def test_reserva_tardia_cancelacion_y_nuevo_recordatorio(
+    session: AsyncSession,
+    ints: Integraciones,
+    mails: MailMemoria,
+    demo: dict[RolUsuario, Usuario],
+    monkeypatch: pytest.MonkeyPatch,
+    minuto: int,
+    cobertura_total: bool,
+) -> None:
+    viernes = datetime(2026, 10, 23, 9, minuto, tzinfo=TZ_AR)
+    lunes = datetime(2026, 10, 26, 10, tzinfo=TZ_AR)
+    monkeypatch.setattr(turnos, "ahora", lambda: viernes)
+    monkeypatch.setattr(tareas, "ahora", lambda: viernes)
+    estudio, primero = await _con_turno(
+        session, ints, demo, inicio=lunes, cobertura_total=cobertura_total
+    )
+    assert primero.recordatorio_at is None
+    assert await tareas.enviar_recordatorios(session, ints) == 0
+    mail = await session.scalar(select(Notificacion).where(
+        Notificacion.turno_id == primero.id, Notificacion.canal == CanalNotif.MAIL,
+    ))
+    assert mail is not None
+    assert "5 inasistencias" in mail.cuerpo and "vuelve a Por Pagar" in mail.cuerpo
+    assert "ese pago se anula" in mail.cuerpo and "cobertura total" in mail.cuerpo
+    paciente = await session.get(Paciente, estudio.paciente_id)
+    assert paciente is not None
+    cuenta = await session.get(Usuario, paciente.usuario_id)
+    assert cuenta is not None
+
+    await turnos.cancelar_turno(session, cuenta, primero.id)
+    nuevo = await turnos.sacar_turno(
+        session, ints, cuenta,
+        TurnoEntrada(estudio_id=estudio.id, centro_id=primero.centro_id, inicio=lunes + timedelta(hours=1)),
+    )
+    assert nuevo.id != primero.id
+    assert await tareas.enviar_recordatorios(session, ints) == 0
+    assert list(await session.scalars(
+        select(Notificacion.canal).where(Notificacion.turno_id == primero.id)
+    )) == [CanalNotif.APP]
+    await tareas.despachar_mails(session, ints)
+    recordatorios = [m.asunto for m in mails.enviados if m.asunto.startswith("Recordatorio:")]
+    assert recordatorios == ["Recordatorio: Turno de extracción el 26/10 a las 11:00"]
+
+
+async def test_quinta_inasistencia_con_cobertura_total(
+    session: AsyncSession, ints: Integraciones, demo: dict[RolUsuario, Usuario]
+) -> None:
+    estudio, turno = await _con_turno(session, ints, demo, cobertura_total=True)
+    estudio.inasistencias = 4
+    await _vencer(session, turno)
+    assert await turnos.registrar_inasistencia(session, turno) == EstadoEstudio.POR_PAGAR
+    perdida = await session.scalar(select(MovimientoFinanciero).where(
+        MovimientoFinanciero.estudio_id == estudio.id,
+        MovimientoFinanciero.concepto == ConceptoMov.PERDIDA_POR_INASISTENCIAS,
+    ))
+    assert perdida is not None and perdida.monto_usd == 0 and perdida.pago_id is None
 
 
 # --- Bandeja de salida de mails ---------------------------------------------------------------

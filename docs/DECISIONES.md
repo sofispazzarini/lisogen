@@ -58,7 +58,7 @@ Regla de precedencia: **Escenarios + `schema.sql`** > Glosario LEL > prototipo. 
 - **S13 · Urgente.** Se calcula al dar de alta el Estudio: alguna Patología `es_pompe` y edad del Paciente < 4 meses en esa fecha. No se recalcula después.
 - **S14 · Sello del Lote.** Se evalúa al confirmar cada llegada (E25): si el Lote EN_FORMACION llega a 10 Muestras o incluye un Urgente, se sella. Si en una misma llegada hay más Muestras de las que entran, el excedente abre el Lote siguiente.
 - **S15 · Retiro de FedEx (E20).** El día y hora del retiro tienen que caer L–V entre 9 y 18 (hora Argentina) y no ser feriado. Cuando FedEx informa el retiro (T18 y T26), el Lote y sus Muestras pasan a EN_VIAJE_COREA.
-- **S16 · Recordatorio de Turno.** `turno.recordatorio_at` = día hábil anterior a las 09:00. Un job horario envía los recordatorios vencidos que todavía no se mandaron.
+- **S16 · Recordatorio de Turno.** `turno.recordatorio_at` = día hábil anterior a las 09:00, hora Argentina. El job revisa y encola los avisos vencidos cada 15 minutos. Si el turno es futuro y la hora del aviso ya llegó al confirmar la reserva, se encola en esa transacción.
 
 ## 4. Decisiones técnicas
 
@@ -82,7 +82,7 @@ Regla de precedencia: **Escenarios + `schema.sql`** > Glosario LEL > prototipo. 
 - **S23 · Variantes válidas.** Al confirmar el Resultado (E28), cada Variante tiene que pertenecer a un gen del Estudio y figurar entre las que devuelve la API de bioinformática para ese gen (E28 ep. 2–3).
 - **S24 · Ubicación de la Muestra (E19).** En el Centro: coordenadas del Centro. En camino: última posición informada por el Transportista; si no informó ninguna, la del Centro donde la recolectó. En el Laboratorio Central: coordenadas del Laboratorio. En Corea: Seúl.
 - **T15 · Seed de Estudios.** `make seed` arma los 6 Estudios con los servicios reales (`app/seed/estudios.py`). El recorrido logístico de los Estudios ya analizados se registra con la fecha de ayer, así la Orden del Día de hoy queda libre para la Muestra que espera en Caballito.
-- **S25 · Recordatorio enviado.** El schema no tiene un campo "recordatorio enviado": al mandarlo, `turno.recordatorio_at` queda en NULL para no repetirlo.
+- **S25 · Recordatorio encolado.** Al encolar el aviso, `turno.recordatorio_at` queda en NULL para no repetirlo. Los recordatorios nuevos se vinculan al turno y la cancelación retira sólo el correo que sigue pendiente.
 - **T16 · Scheduler en el proceso de la API.** APScheduler arranca en el `lifespan` de FastAPI (salvo con `SCHEDULER_ACTIVO=false` o `ENTORNO=test`). Las tareas usan `FOR UPDATE SKIP LOCKED`, así que dos instancias no procesan lo mismo; igual, con varias réplicas conviene correrlo en un proceso aparte.
 - **T17 · Bandeja de salida de mails.** Los avisos se envían por mail desde la tabla `notificacion` (canal MAIL, `enviada_at` vacío), en lotes de 50 cada 15 segundos. Si el SMTP falla, el aviso queda pendiente y se reintenta; el `integracion_log` registra la falla. Los mails con secretos (credenciales, código de verificación) no pasan por la bandeja: se envían después del commit (T12).
 - **T18 · FedEx simulado.** Con `FEDEX_MODO=mock`, la tarea `fedex` hace lo que haría FedEx: llama a la confirmación del Lote cuando llega la hora programada.

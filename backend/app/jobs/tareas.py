@@ -12,11 +12,10 @@ from app import security
 from app.config import get_settings
 from app.domain.enums import CanalNotif, EstadoLote, EstadoTurno
 from app.domain.errores import ErrorNegocio
-from app.domain.reglas import TZ_AR
 from app.integrations.registro import Integraciones, get_adaptadores
 from app.models import CentroExtraccion, Estudio, Lote, Muestra, Notificacion, Paciente, Turno, Usuario
 from app.services import logistica, lotes, turnos
-from app.services.comun import ahora, notificar
+from app.services.comun import ahora
 
 log = logging.getLogger("lisogen.jobs")
 
@@ -58,7 +57,8 @@ async def cierre_de_jornada(session: AsyncSession, ints: Integraciones) -> int:
 
 
 async def enviar_recordatorios(session: AsyncSession, ints: Integraciones) -> int:
-    """Recordatorio del Turno el día anterior (E11). SUPUESTO S25: `recordatorio_at` se vacía al enviarlo."""
+    """Encola recordatorios vencidos para turnos reservados y futuros (E11, S16)."""
+    momento = ahora()
     filas = await session.execute(
         select(Turno, Estudio, Paciente, CentroExtraccion)
         .join(Estudio, Estudio.id == Turno.estudio_id)
@@ -67,26 +67,14 @@ async def enviar_recordatorios(session: AsyncSession, ints: Integraciones) -> in
         .where(
             Turno.estado == EstadoTurno.RESERVADO,
             Turno.recordatorio_at.is_not(None),
-            Turno.recordatorio_at <= ahora(),
-            Turno.inicio > ahora(),
+            Turno.recordatorio_at <= momento,
+            Turno.inicio > momento,
         )
         .with_for_update(of=Turno, skip_locked=True)
     )
     enviados = 0
     for turno, estudio, paciente, centro in filas:
-        turno.recordatorio_at = None
-        if paciente.usuario_id is None:
-            continue
-        cuando = turno.inicio.astimezone(TZ_AR).strftime("%d/%m a las %H:%M")
-        notificar(
-            session,
-            paciente.usuario_id,
-            f"Recordatorio: Turno de extracción el {cuando}",
-            f"Te esperamos en {centro.nombre} ({centro.direccion}) para el Estudio {estudio.codigo}. "
-            "Llevá tu DNI, la orden de extracción y el consentimiento informado firmado.",
-            estudio.id,
-        )
-        enviados += 1
+        enviados += turnos.encolar_recordatorio(session, turno, estudio, paciente, centro)
     return enviados
 
 

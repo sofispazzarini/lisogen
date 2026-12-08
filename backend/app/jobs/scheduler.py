@@ -15,7 +15,7 @@ PROGRAMACION = {
     "orden_del_dia": CronTrigger(day_of_week="mon-fri", hour=6, minute=0, timezone=TZ_AR),
     # Cierre de jornada: después del último Turno (17:45 + 15').
     "cierre_de_jornada": CronTrigger(day_of_week="mon-fri", hour=18, minute=30, timezone=TZ_AR),
-    # Recordatorios: el día anterior a las 9:00 (S16); se revisa cada 15' por si la API estuvo caída.
+    # Recordatorios: el día hábil anterior a las 9:00 (S16); se revisa cada 15'.
     "recordatorios": IntervalTrigger(minutes=15, timezone=TZ_AR),
     "mails": IntervalTrigger(seconds=15, timezone=TZ_AR),
     "fedex": IntervalTrigger(minutes=1, timezone=TZ_AR),

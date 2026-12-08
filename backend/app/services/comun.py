@@ -82,12 +82,23 @@ def auditar(
 
 
 def notificar(
-    session: AsyncSession, usuario_id: int, asunto: str, cuerpo: str, estudio_id: int | None = None
+    session: AsyncSession,
+    usuario_id: int,
+    asunto: str,
+    cuerpo: str,
+    estudio_id: int | None = None,
+    *,
+    turno_id: int | None = None,
 ) -> None:
     """Aviso en la bandeja (APP) + mail en la bandeja de salida (lo despacha el job de mails)."""
     for canal in (CanalNotif.APP, CanalNotif.MAIL):
         session.add(
             Notificacion(
-                usuario_id=usuario_id, estudio_id=estudio_id, canal=canal, asunto=asunto, cuerpo=cuerpo
+                usuario_id=usuario_id,
+                estudio_id=estudio_id,
+                turno_id=turno_id,
+                canal=canal,
+                asunto=asunto,
+                cuerpo=cuerpo,
             )
         )
