@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import CanalNotif, EstadoEstudio, EstadoTurno, TipoArchivo, TipoEstudio
+from app.domain.enums import CanalNotif, EstadoEstudio, EstadoMail, EstadoTurno, TipoArchivo, TipoEstudio
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.domain.estados import HABILITANTES
 from app.domain.reglas import (
@@ -43,7 +43,7 @@ from app.services.transiciones import transicionar, volver_a_habilitante
 OCUPAN_SLOT = (EstadoTurno.RESERVADO, EstadoTurno.REALIZADO)
 
 
-def encolar_recordatorio(
+async def encolar_recordatorio(
     session: AsyncSession, turno: Turno, estudio: Estudio, paciente: Paciente, centro: CentroExtraccion
 ) -> bool:
     """Consume la programación junto con el alta de los avisos, en la misma transacción."""
@@ -51,7 +51,7 @@ def encolar_recordatorio(
     if paciente.usuario_id is None:
         return False
     cuando = turno.inicio.astimezone(TZ_AR).strftime("%d/%m a las %H:%M")
-    notificar(
+    await notificar(
         session,
         paciente.usuario_id,
         f"Recordatorio: Turno de extracción el {cuando}",
@@ -220,7 +220,7 @@ async def sacar_turno(
     )
     momento = ahora()
     if turno.recordatorio_at is not None and turno.recordatorio_at <= momento < turno.inicio:
-        encolar_recordatorio(session, turno, estudio, paciente, centro)
+        await encolar_recordatorio(session, turno, estudio, paciente, centro)
     return await consultas.turno_salida(session, ints, turno)
 
 
@@ -258,7 +258,7 @@ async def cancelar_turno(session: AsyncSession, usuario: Usuario, turno_id: int)
         delete(Notificacion).where(
             Notificacion.turno_id == turno.id,
             Notificacion.canal == CanalNotif.MAIL,
-            Notificacion.enviada_at.is_(None),
+            Notificacion.mail_estado == EstadoMail.PENDIENTE,
         )
     )
     return await volver_a_habilitante(session, estudio, usuario, "Turno cancelado por el Paciente")

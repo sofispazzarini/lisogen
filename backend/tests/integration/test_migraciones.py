@@ -353,3 +353,27 @@ def test_migracion_0012_vincula_historial_y_generacion_desde_turnos(mig: str) ->
         "AND contype='f' AND confrelid IN ('muestra'::regclass, 'usuario'::regclass)"
     ) == 2
     assert _scalar(mig, "SELECT count(*) FROM generacion_sin_orden") == 0
+
+
+def test_migracion_0013_conserva_avisos_anteriores_sin_reenviarlos(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0012_orden_e_historial_muestra")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("""
+            INSERT INTO usuario (id, email, password_hash, rol, nombre, apellido, telefono)
+            VALUES (1, 'demo@example.test', 'hash', 'PACIENTE', 'Demo', 'Usuario', '000')
+        """)
+        c.execute("""
+            INSERT INTO notificacion (usuario_id, canal, asunto, cuerpo, enviada_at)
+            VALUES (1, 'MAIL', 'Pendiente', 'Demo', NULL),
+                   (1, 'MAIL', 'Anterior', 'Demo', now()),
+                   (1, 'APP', 'Interno', 'Demo', NULL)
+        """)
+    command.upgrade(cfg, "0013_seguimiento_mail")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0013_seguimiento_mail"
+    assert _scalar(mig, "SELECT mail_estado FROM notificacion WHERE asunto='Anterior'") == "HISTORICO"
+    assert _scalar(mig, "SELECT mail_estado FROM notificacion WHERE asunto='Pendiente'") == "PENDIENTE"
+    assert _scalar(
+        mig, "SELECT mail_destinatario FROM notificacion WHERE asunto='Pendiente'"
+    ) == "demo@example.test"
+    assert _scalar(mig, "SELECT mail_estado IS NULL FROM notificacion WHERE canal='APP'") is True

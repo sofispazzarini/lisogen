@@ -12,9 +12,9 @@ from tests.factories import headers
 async def test_bandeja_de_avisos(cliente: httpx.AsyncClient, session: AsyncSession) -> None:
     yo = await factories.usuario(session, RolUsuario.ADMINISTRATIVO)
     otro = await factories.usuario(session, RolUsuario.ADMINISTRATIVO)
-    notificar(session, yo.id, "Primero", "Cuerpo 1")
-    notificar(session, yo.id, "Segundo", "Cuerpo 2")
-    notificar(session, otro.id, "Ajeno", "No lo veo")
+    await notificar(session, yo.id, "Primero", "Cuerpo 1")
+    await notificar(session, yo.id, "Segundo", "Cuerpo 2")
+    await notificar(session, otro.id, "Ajeno", "No lo veo")
     await session.flush()
 
     r = await cliente.get("/avisos", headers=headers(yo))

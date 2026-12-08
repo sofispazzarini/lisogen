@@ -130,7 +130,7 @@ async def otorgar(session: AsyncSession, paciente: Paciente, medico_id: int, ip:
     await session.refresh(acceso)
     auditar(session, paciente.usuario_id, "OTORGAR_ACCESO_HISTORIA", "paciente", paciente.id, ip)
     # Sin el nombre del Paciente: el aviso también sale por mail.
-    notificar(
+    await notificar(
         session,
         medico_id,
         "Un Paciente te dio acceso a su historia clínica",

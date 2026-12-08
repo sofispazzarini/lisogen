@@ -67,7 +67,7 @@ async def transicionar(
     if paciente is not None and paciente.usuario_id is not None:
         destinatarios.add(paciente.usuario_id)
     for usuario_id in sorted(destinatarios):
-        notificar(session, usuario_id, asunto, cuerpo, estudio.id)
+        await notificar(session, usuario_id, asunto, cuerpo, estudio.id)
 
 
 async def volver_a_habilitante(
