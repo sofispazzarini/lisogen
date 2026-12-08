@@ -8,6 +8,7 @@ from typing import Literal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import al_revertir
 from app.domain.enums import CanalNotif, EstadoMail, TipoArchivo
 from app.domain.errores import NoEncontrado
 from app.integrations.registro import Integraciones
@@ -48,8 +49,11 @@ async def guardar_archivo(
     mime: str,
     contenido: bytes,
     subido_por: int | None,
+    limpiar_al_revertir: bool = False,
 ) -> Archivo:
     clave = f"{tipo.value.lower()}/{uuid.uuid4()}"
+    if limpiar_al_revertir:
+        al_revertir(session, lambda: ints.storage.eliminar(clave=clave))
     await ints.storage.guardar(clave=clave, contenido=contenido, mime=mime)
     archivo = Archivo(
         tipo=tipo,

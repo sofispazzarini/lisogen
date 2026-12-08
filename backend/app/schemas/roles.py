@@ -22,7 +22,17 @@ from app.domain.enums import (
     TipoResultado,
     TipoSospecha,
 )
-from app.schemas.comun import CentroSalida, Concepto, Esquema, EstudioResumen, GenEstudio
+from app.schemas.comun import (
+    CentroSalida,
+    ClasificacionApigen,
+    Concepto,
+    CopiasVariante,
+    Esquema,
+    EstudioResumen,
+    EvaluacionPatologia,
+    FaseVariantes,
+    GenEstudio,
+)
 
 SimboloGen = Annotated[
     str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9-]{2,15}$")
@@ -160,6 +170,8 @@ class EstudioFamilia(Esquema):
     estado_etiqueta: str
     patologias: list[str]
     resultado: TipoResultado | None
+    formato_resultado: Literal["HISTORICO", "LOCAL", "POR_PATOLOGIA"] | None = None
+    evaluaciones: list[EvaluacionPatologia] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -411,16 +423,20 @@ class TomarEntrada(Esquema):
 class VarianteCatalogo(Esquema):
     nomenclatura: str
     id_externo: str | None
+    clasificacion_apigen: ClasificacionApigen | None = None
 
 
 class VarianteEntrada(Esquema):
     gen: SimboloGen
     nomenclatura: str = Field(min_length=3, max_length=120)
     clasificacion: ClasifVariante
+    copias: CopiasVariante | None = None
 
 
 class ResultadoEntrada(Esquema):
     variantes: list[VarianteEntrada] = Field(default_factory=list, max_length=100)
+    fases: dict[SimboloGen, FaseVariantes] = Field(default_factory=dict, max_length=100)
+    aceptar_discrepancias: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class EstudioAnalisis(EstudioResumen):

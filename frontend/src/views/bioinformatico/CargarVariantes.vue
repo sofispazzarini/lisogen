@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, ok, type Esquemas } from '@/api/cliente'
+import { api, ErrorApi, ok, type Esquemas } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import BadgeUrgente from '@/components/BadgeUrgente.vue'
 import Estado from '@/components/Estado.vue'
@@ -20,6 +20,12 @@ const { datos: estudio, cargando, error } = usarCarga(() => ok(api.GET('/bioinfo
 const catalogo = ref<Esquemas['VarianteCatalogo'][]>([])
 const seleccion = reactive({ gen: '', nomenclatura: '', clasificacion: null as Clasif | null })
 const variantes = ref<Esquemas['VarianteEntrada'][]>([])
+const fases = reactive<NonNullable<Esquemas['ResultadoEntrada']['fases']>>({})
+const discrepancia = ref<Esquemas['ConflictoResultadoSalida'] | null>(null)
+const genesConFase = computed(() => [...new Set(variantes.value.map((v) => v.gen))]
+  .filter((gen) => variantes.value.filter((v) => v.gen === gen).length > 1),
+)
+watch([variantes, fases], () => { discrepancia.value = null }, { deep: true })
 const confirmacion = usarAccion()
 const filtro = ref('')
 const textoBuscado = ref('')
@@ -71,9 +77,22 @@ function agregar(): void {
   const { gen, nomenclatura, clasificacion } = seleccion
   if (!gen || !nomenclatura || !clasificacion) return
   if (variantes.value.some((v) => v.gen === gen && v.nomenclatura === nomenclatura)) return
-  variantes.value = [...variantes.value, { gen, nomenclatura, clasificacion }]
+  delete fases[gen]
+  variantes.value = [...variantes.value, { gen, nomenclatura, clasificacion, copias: null }]
   seleccion.nomenclatura = ''
   seleccion.clasificacion = null
+}
+
+function quitar(indice: number): void {
+  const variante = variantes.value[indice]
+  if (variante) delete fases[variante.gen]
+  variantes.value = variantes.value.filter((_, j) => j !== indice)
+}
+
+function actualizarFase(gen: string, evento: Event): void {
+  const valor = (evento.target as HTMLSelectElement).value
+  if (valor === 'CIS' || valor === 'TRANS') fases[gen] = valor
+  else delete fases[gen]
 }
 
 const esHallazgo = (gen: string) => estudio.value?.genes.find((g) => g.simbolo === gen)?.origen === 'HALLAZGO_SECUNDARIO'
@@ -86,11 +105,20 @@ const tipoPrevisto = computed(() => {
   return 'NEGATIVO'
 })
 
-async function confirmar(): Promise<void> {
-  if (!window.confirm(`¿Confirmás el Resultado ${titulo(tipoPrevisto.value)}? Se genera el PDF y se avisa al Médico Tratante y al Paciente.`)) return
-  const r = await confirmacion.ejecutar(() =>
-    ok(api.POST('/bioinformatico/estudios/{estudio_id}/resultado', { ...path.value, body: { variantes: variantes.value } })),
-  )
+async function confirmar(huella?: string): Promise<void> {
+  const resumen = estudio.value?.patologias.length ? 'por patología' : titulo(tipoPrevisto.value)
+  if (!huella && !window.confirm(`¿Confirmás el Resultado ${resumen}? Se genera el PDF y se avisa al Médico Tratante y al Paciente.`)) return
+  const r = await confirmacion.ejecutar(async () => {
+    try {
+      return await ok(api.POST('/bioinformatico/estudios/{estudio_id}/resultado', {
+        ...path.value,
+        body: { variantes: variantes.value, fases, aceptar_discrepancias: huella },
+      }))
+    } catch (e) {
+      if (e instanceof ErrorApi) discrepancia.value = e.discrepancia ?? null
+      throw e
+    }
+  })
   if (r) await router.push('/bioinformatico/mis-estudios')
 }
 </script>
@@ -144,7 +172,9 @@ async function confirmar(): Promise<void> {
                 <span>Variante en {{ seleccion.gen }} (API de bioinformática)</span>
                 <select v-model="seleccion.nomenclatura" @change="seleccion.clasificacion = null">
                   <option value="" disabled>Elegí la Variante</option>
-                  <option v-for="v in catalogo" :key="v.nomenclatura" :value="v.nomenclatura">{{ v.nomenclatura }}</option>
+                  <option v-for="v in catalogo" :key="v.nomenclatura" :value="v.nomenclatura">
+                    {{ v.nomenclatura }}{{ v.clasificacion_apigen ? ` · Apigen: ${titulo(v.clasificacion_apigen)}` : '' }}
+                  </option>
                 </select>
               </label>
               <div v-if="!buscando && !errorBusqueda && (offset || hayMas)" class="fila">
@@ -164,14 +194,41 @@ async function confirmar(): Promise<void> {
             <ul v-if="variantes.length" class="lista-plana">
               <li v-for="(v, i) in variantes" :key="i" class="fila">
                 <strong>{{ v.gen }}</strong> <code>{{ v.nomenclatura }}</code> · {{ titulo(v.clasificacion) }}
-                <span v-if="esHallazgo(v.gen)" class="suave">(hallazgo secundario)</span>
-                <button class="boton boton--chico" type="button" @click="variantes = variantes.filter((_, j) => j !== i)">Quitar</button>
+                <span v-if="esHallazgo(v.gen)" class="suave">(gen secundario solicitado)</span>
+                <label class="campo">
+                  <span>Copias de {{ v.nomenclatura }}</span>
+                  <select v-model="v.copias">
+                    <option :value="null">Desconocidas</option>
+                    <option :value="1">Una</option>
+                    <option :value="2">Dos</option>
+                  </select>
+                </label>
+                <button class="boton boton--chico" type="button" @click="quitar(i)">Quitar</button>
               </li>
             </ul>
-            <p v-else class="suave">Sin Variantes: el Resultado es negativo.</p>
-            <p>Resultado previsto: <strong>{{ titulo(tipoPrevisto) }}</strong></p>
-            <Alerta v-if="confirmacion.error.value" tipo="error">{{ confirmacion.error.value }}</Alerta>
-            <button class="boton boton--primario" type="button" :disabled="confirmacion.enCurso.value || !estudio.tomado_por_mi" @click="confirmar">
+            <p v-else class="suave">Sin variantes seleccionadas.</p>
+            <label v-for="gen in genesConFase" :key="gen" class="campo">
+              <span>Fase de las variantes patogénicas de {{ gen }}</span>
+              <select :value="fases[gen] ?? ''" @change="actualizarFase(gen, $event)">
+                <option value="">Desconocida</option>
+                <option value="CIS">En la misma copia</option>
+                <option value="TRANS">En copias distintas</option>
+              </select>
+            </label>
+            <p v-if="!estudio.patologias.length">Conclusión local prevista: <strong>{{ titulo(tipoPrevisto) }}</strong></p>
+            <Alerta v-if="discrepancia?.huella" tipo="info">
+              <p>La evaluación usa la clasificación de Apigen. El informe conservará ambas clasificaciones.</p>
+              <ul>
+                <li v-for="d in discrepancia.diferencias" :key="`${d.gen}-${d.nomenclatura}`">
+                  {{ d.gen }} {{ d.nomenclatura }} · Bioinformático: {{ titulo(d.clasificacion) }} · Apigen: {{ titulo(d.clasificacion_apigen) }}
+                </li>
+              </ul>
+              <button class="boton" type="button" :disabled="confirmacion.enCurso.value" @click="confirmar(discrepancia.huella)">
+                Aceptar diferencias y confirmar
+              </button>
+            </Alerta>
+            <Alerta v-else-if="confirmacion.error.value" tipo="error">{{ confirmacion.error.value }}</Alerta>
+            <button v-if="!discrepancia?.huella" class="boton boton--primario" type="button" :disabled="confirmacion.enCurso.value || !estudio.tomado_por_mi" @click="confirmar()">
               Confirmar Resultado
             </button>
           </div>

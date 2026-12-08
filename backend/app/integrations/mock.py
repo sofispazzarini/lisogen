@@ -35,6 +35,7 @@ from app.integrations.ports import (
     Punto,
     ReglaSospecha,
     RespuestaChat,
+    ResultadoDiagnostico,
     RetiroFedex,
     SaludCdss,
     SintomaCdss,
@@ -42,6 +43,7 @@ from app.integrations.ports import (
     VarianteExterna,
 )
 from app.models import SnomedConcepto
+from app.schemas.comun import HallazgoApigen
 
 GENES_POR_PATOLOGIA: Final = {
     "fabry": ["GLA"],
@@ -90,6 +92,7 @@ def _normalizar(texto: str) -> str:
 class BioinformaticaMock:
     def __init__(self) -> None:
         self.patologias_del_grupo: dict[tuple[str, str], list[str]] = {}
+        self.herencias_del_grupo: dict[tuple[str, str], str] = {}
 
     async def genes_por_patologia(self, *, codigo: str, grupo_id: str | None = None) -> list[str]:
         if grupo_id is not None:
@@ -100,6 +103,7 @@ class BioinformaticaMock:
         self, *, grupo_id: str, codigo: str, nombre: str, genes: list[str], herencia: str
     ) -> None:
         self.patologias_del_grupo[grupo_id, codigo] = list(genes)
+        self.herencias_del_grupo[grupo_id, codigo] = herencia
 
     async def genes_hallazgos_secundarios(self) -> list[str]:
         return list(GENES_HALLAZGOS_SECUNDARIOS)
@@ -110,7 +114,7 @@ class BioinformaticaMock:
         gen = gen.upper()
         variantes = []
         if gen in VARIANTES_CONOCIDAS:
-            variantes.append(VarianteExterna(VARIANTES_CONOCIDAS[gen], f"VAR-{gen}-1"))
+            variantes.append(VarianteExterna(VARIANTES_CONOCIDAS[gen], f"VAR-{gen}-1", "patogenica"))
         base = _h(gen)
         bases = "ACGT"
         for i in (2, 3):
@@ -118,13 +122,63 @@ class BioinformaticaMock:
             ref, alt = bases[(base >> i) % 4], bases[(base >> (i + 2)) % 4]
             if ref == alt:
                 alt = bases[(bases.index(ref) + 1) % 4]
-            variantes.append(VarianteExterna(f"c.{pos}{ref}>{alt}", f"VAR-{gen}-{i}"))
+            variantes.append(
+                VarianteExterna(f"c.{pos}{ref}>{alt}", f"VAR-{gen}-{i}", "vus" if i == 2 else "benigna")
+            )
         coincidencias = [v for v in variantes if texto.casefold() in v.nomenclatura.casefold()]
         return coincidencias[offset : offset + limite]
 
     async def variante_exacta(self, *, gen: str, nomenclatura: str) -> VarianteExterna | None:
         variantes = await self.variantes_por_gen(gen=gen)
         return next((v for v in variantes if v.nomenclatura == nomenclatura), None)
+
+    async def herencias_patologias(self, *, grupo_id: str | None) -> dict[str, str]:
+        propias = {
+            codigo: valor for (grupo, codigo), valor in self.herencias_del_grupo.items() if grupo == grupo_id
+        }
+        return {
+            "FABRY": "ligada_al_x",
+            **dict.fromkeys(("ASMD", "GAUCHER", "MPS1", "POMPE"), "autosomica_recesiva"),
+            **propias,
+        }
+
+    async def herencias_secundarios(self) -> dict[str, str]:
+        return dict.fromkeys(GENES_HALLAZGOS_SECUNDARIOS, "dominante")
+
+    async def resultado_diagnostico(
+        self, *, codigo: str, grupo_id: str | None, variantes: list[str]
+    ) -> ResultadoDiagnostico:
+        genes = await self.genes_por_patologia(codigo=codigo, grupo_id=grupo_id)
+        afectadas = {f"{g}:{VARIANTES_CONOCIDAS[g]}" for g in genes if g in VARIANTES_CONOCIDAS}
+        copias = sum(v in afectadas for v in variantes)
+        if copias == 0:
+            return "NEGATIVO"
+        herencias = await self.herencias_patologias(grupo_id=grupo_id)
+        return "PORTADOR" if copias == 1 and herencias.get(codigo) == "autosomica_recesiva" else "POSITIVO"
+
+    async def evaluar_secundarios(
+        self, *, variantes: list[str], excluir_patologias: list[str]
+    ) -> list[HallazgoApigen]:
+        excluidos = {
+            gen for codigo in excluir_patologias for gen in await self.genes_por_patologia(codigo=codigo)
+        }
+        herencias = await self.herencias_secundarios()
+        hallazgos = []
+        for gen, herencia in herencias.items():
+            hgvs = VARIANTES_CONOCIDAS[gen]
+            copias = variantes.count(f"{gen}:{hgvs}")
+            if gen not in excluidos and copias >= (2 if herencia == "autosomica_recesiva" else 1):
+                hallazgos.append(
+                    HallazgoApigen(
+                        gen=gen,
+                        hgvs_c=hgvs,
+                        clasificacion="patogenica",
+                        condicion="Condición de ejemplo",
+                        herencia=herencia,
+                        copias=copias,
+                    )
+                )
+        return hallazgos
 
 
 class ObrasSocialesMock:

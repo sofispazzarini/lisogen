@@ -31,6 +31,16 @@ class Conflicto(ErrorNegocio):
         super().__init__(code, message, status=409)
 
 
+class DiscrepanciaResultado(Conflicto):
+    def __init__(self, huella: str, diferencias: list[dict[str, str]]) -> None:
+        super().__init__(
+            "CLASIFICACION_DISCREPANTE",
+            "Revisá las diferencias de clasificación antes de confirmar el resultado.",
+        )
+        self.huella = huella
+        self.diferencias = diferencias
+
+
 class NoEncontrado(ErrorNegocio):
     def __init__(self, entidad: str, articulo: Literal["el", "la"] = "el") -> None:
         sin_tildes = unicodedata.normalize("NFKD", entidad).encode("ascii", "ignore").decode()

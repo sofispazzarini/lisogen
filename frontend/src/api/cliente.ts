@@ -17,6 +17,7 @@ export class ErrorApi extends Error {
     message: string,
     public readonly status: number,
     public readonly campos: string[] = [],
+    public readonly discrepancia?: Esquemas['ConflictoResultadoSalida'],
   ) {
     super(message)
     this.name = 'ErrorApi'
@@ -94,12 +95,13 @@ export async function ok<T>(llamada: Promise<RespuestaApi<T>>): Promise<T> {
     throw new ErrorApi('SIN_CONEXION', 'No pudimos conectarnos con LisoGen. Revisá tu conexión.', 0)
   }
   if (r.response.ok) return r.data as T
-  const e = (r.error ?? {}) as { code?: string; message?: string; campos?: string[] }
+  const e = (r.error ?? {}) as Partial<Esquemas['ConflictoResultadoSalida']> & { campos?: string[] }
   throw new ErrorApi(
     e.code ?? `HTTP_${r.response.status}`,
     e.message ?? 'Ocurrió un error inesperado. Probá de nuevo.',
     r.response.status,
     e.campos ?? [],
+    e.code === 'CLASIFICACION_DISCREPANTE' && e.message ? { ...e, code: e.code, message: e.message } : undefined,
   )
 }
 

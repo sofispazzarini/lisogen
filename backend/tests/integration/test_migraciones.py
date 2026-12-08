@@ -377,3 +377,35 @@ def test_migracion_0013_conserva_avisos_anteriores_sin_reenviarlos(mig: str) -> 
         mig, "SELECT mail_destinatario FROM notificacion WHERE asunto='Pendiente'"
     ) == "demo@example.test"
     assert _scalar(mig, "SELECT mail_estado IS NULL FROM notificacion WHERE canal='APP'") is True
+
+
+def test_migracion_0014_conserva_informe_historico(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0013_seguimiento_mail")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("""
+            INSERT INTO usuario (id, email, password_hash, rol, nombre, apellido, telefono)
+            VALUES (1, 'medico@example.test', 'hash', 'MEDICO_TRATANTE', 'Demo', 'Medico', '000'),
+                   (2, 'bio@example.test', 'hash', 'BIOINFORMATICO', 'Demo', 'Bio', '000');
+            INSERT INTO profesional_medico (usuario_id, matricula) VALUES (1, 'DEMO');
+            INSERT INTO paciente (id, dni, nombre, apellido, fecha_nacimiento, telefono, email_contacto,
+                                  es_menor_al_alta, resumen_historia_clinica, medico_alta_id)
+            VALUES (1, '1000', 'Demo', 'Paciente', '2000-01-01', '000',
+                    'demo@example.test', false, 'Demo', 1);
+            INSERT INTO estudio (id, codigo, paciente_id, medico_tratante_id, estado, bioinformatico_id)
+            VALUES (1, 'EST-DEMO', 1, 1, 'FINALIZADO', 2);
+            INSERT INTO archivo (id, tipo, nombre, mime, tamano_bytes, storage_key, sha256)
+            VALUES (1, 'RESULTADO_PDF', 'historico.pdf', 'application/pdf', 42,
+                    'resultado/demo', repeat('0', 64));
+            INSERT INTO resultado (estudio_id, tipo, pdf_id, confirmado_por)
+            VALUES (1, 'POSITIVO', 1, 2);
+        """)
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0014_resultado_apigen"
+    assert _scalar(mig, "SELECT tipo FROM resultado") == "POSITIVO"
+    assert _scalar(mig, "SELECT pdf_id FROM resultado") == 1
+    assert _scalar(mig, "SELECT detalle IS NULL FROM resultado") is True
+    assert _scalar(
+        mig, "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_name='resultado' AND column_name='tipo'"
+    ) == "YES"

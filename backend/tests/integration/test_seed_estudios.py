@@ -4,7 +4,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import EstadoCupon, EstadoEstudio, RolUsuario, TipoResultado
+from app.domain.enums import EstadoCupon, EstadoEstudio, RolUsuario
 from app.domain.reglas import es_dia_habil
 from app.integrations.registro import Adaptadores, Integraciones
 from app.models import (
@@ -45,7 +45,8 @@ async def test_seed_de_estudios(
 
     finalizado = next(e for e in estudios if e.estado == EstadoEstudio.FINALIZADO)
     resultado = await session.scalar(select(Resultado).where(Resultado.estudio_id == finalizado.id))
-    assert resultado is not None and resultado.tipo == TipoResultado.POSITIVO
+    assert resultado is not None and resultado.tipo is None and resultado.detalle is not None
+    assert resultado.detalle["patologias"][0]["resultado"] == "POSITIVO"
     historial = list(
         await session.scalars(
             select(EstudioEstadoHistorial.estado_nuevo)
@@ -66,7 +67,7 @@ async def test_seed_de_estudios(
     mios = await ok(await cliente.get("/paciente/estudios", headers=headers(cuenta)))
     assert {e["estado"] for e in mios} == {"FINALIZADO", "POR_PAGAR"}
     r = await ok(await cliente.get(f"/paciente/estudios/{finalizado.id}/resultado", headers=headers(cuenta)))
-    assert r["tipo"] == "POSITIVO"
+    assert r["tipo"] is None and r["patologias"][0]["resultado"] == "POSITIVO"
 
     # El Bioinformático ve el Urgente pendiente
     bio = await session.scalar(select(Usuario).where(Usuario.rol == RolUsuario.BIOINFORMATICO))

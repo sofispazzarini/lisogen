@@ -50,6 +50,7 @@ it('busca variantes por nomenclatura, permite reintentar la página y conserva l
   await vista.get('input[value="BENIGNA"]').setValue(true)
   await boton('Agregar Variante').trigger('click')
   expect(vista.text()).toContain('c.10A>T · Benigna')
-  expect(vista.text()).toContain('Resultado previsto: Negativo')
+  expect(vista.text()).toContain('Copias de c.10A>T')
+  expect(vista.text()).not.toContain('Resultado previsto')
   vista.unmount()
 })

@@ -111,7 +111,7 @@ async def test_busqueda_literal_paginada_y_reintento(servidor) -> None:
     assert await api.variantes_por_gen(gen="GLA", texto="c.*2_3", limite=1, offset=1) == []
     assert pedidos[0]["query"] == {
         "gen": ["eq.GLA"],
-        "select": ["id,hgvs_c"],
+        "select": ["id,hgvs_c,clasificacion"],
         "order": ["id"],
         "limit": ["1"],
         "offset": ["0"],
@@ -132,3 +132,27 @@ async def test_validacion_exacta_distingue_vacio_de_error(servidor) -> None:
     assert await api.variante_exacta(gen="GAA", nomenclatura="c.1A>T") is None
     with pytest.raises(ApigenNoDisponible):
         await api.variante_exacta(gen="GAA", nomenclatura="c.-32-13T>G")
+
+
+async def test_evaluacion_escalar_del_grupo_y_hallazgos(servidor) -> None:
+    api, pedidos, respuestas = servidor
+    respuestas.extend([
+        (200, "portador"),
+        (200, [{"codigo": "LOCAL", "herencia": "autosomica_recesiva"}]),
+        (200, [{
+            "gen": "BRCA2", "hgvs_c": "c.1A>T", "clasificacion": "patogenica",
+            "condicion": "Condición ficticia", "herencia": "dominante", "copias": 1,
+        }]),
+    ])
+    assert await api.resultado_diagnostico(
+        codigo="LOCAL", grupo_id="grupo-prueba", variantes=["GAA:c.2A>T"]
+    ) == "PORTADOR"
+    assert pedidos[0]["cuerpo"] == {
+        "p_patologia": "LOCAL", "p_grupo_id": "grupo-prueba", "p_variantes": ["GAA:c.2A>T"],
+    }
+    assert await api.herencias_patologias(grupo_id="grupo-prueba") == {"LOCAL": "autosomica_recesiva"}
+    hallazgos = await api.evaluar_secundarios(variantes=["BRCA2:c.1A>T"], excluir_patologias=["POMPE"])
+    assert [(h.gen, h.copias) for h in hallazgos] == [("BRCA2", 1)]
+    assert pedidos[2]["cuerpo"] == {
+        "p_variantes": ["BRCA2:c.1A>T"], "p_excluir_patologias": ["POMPE"],
+    }
