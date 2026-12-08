@@ -3,21 +3,23 @@ cuántos elementos procesó. `ejecutar` las corre en su propia transacción para
 
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import security
 from app.config import get_settings
-from app.domain.enums import CanalNotif, EstadoLote, EstadoTurno
+from app.domain.enums import EstadoLote, EstadoMail, EstadoTurno
 from app.domain.errores import ErrorNegocio
+from app.integrations.mail_api import ErrorMailApi, interpretar_entrega
 from app.integrations.registro import Integraciones, get_adaptadores
-from app.models import CentroExtraccion, Estudio, Lote, Muestra, Notificacion, Paciente, Turno, Usuario
+from app.models import CentroExtraccion, Estudio, Lote, Muestra, Notificacion, Paciente, Turno
 from app.services import logistica, lotes, turnos
 from app.services.comun import ahora
 
 log = logging.getLogger("lisogen.jobs")
+INTERVALO_ESTADO_MAIL = timedelta(minutes=1)
 
 Tarea = Callable[[AsyncSession, Integraciones], Awaitable[int]]
 
@@ -74,38 +76,79 @@ async def enviar_recordatorios(session: AsyncSession, ints: Integraciones) -> in
     )
     enviados = 0
     for turno, estudio, paciente, centro in filas:
-        enviados += turnos.encolar_recordatorio(session, turno, estudio, paciente, centro)
+        enviados += await turnos.encolar_recordatorio(session, turno, estudio, paciente, centro)
     return enviados
 
 
 async def despachar_mails(session: AsyncSession, ints: Integraciones, limite: int = 50) -> int:
-    """Bandeja de salida: envía los avisos MAIL pendientes. Si falla el SMTP, quedan pendientes para
-    el próximo intento."""
-    filas = await session.execute(
-        select(Notificacion, Usuario.email)
-        .join(Usuario, Usuario.id == Notificacion.usuario_id)
-        .where(Notificacion.canal == CanalNotif.MAIL, Notificacion.enviada_at.is_(None))
+    """Envía los correos pendientes. Los rechazos definitivos salen de la cola de reintentos."""
+    pendientes = await session.scalars(
+        select(Notificacion)
+        .where(Notificacion.mail_estado == EstadoMail.PENDIENTE)
         .order_by(Notificacion.id)
         .limit(limite)
         .with_for_update(of=Notificacion, skip_locked=True)
     )
-    enviados = 0
-    for notif, email in filas:
+    procesados = 0
+    for notif in pendientes:
+        assert notif.mail_destinatario is not None
         try:
-            await ints.mail.enviar(
-                destinatario=email,
+            aviso_id = await ints.mail.enviar(
+                destinatario=notif.mail_destinatario,
                 asunto=notif.asunto,
                 cuerpo=notif.cuerpo,
                 clave=f"lisogen-notif-{notif.id}",  # estable: un reintento no duplica el aviso
             )
         except Exception as e:
-            log.warning("No se pudo enviar la notificación %s: %s %s", notif.id, type(e).__name__, e)
-            if not getattr(e, "permanente", False):
+            log.warning("No se pudo enviar la notificación %s: %s", notif.id, type(e).__name__)
+            if not isinstance(e, ErrorMailApi) or not e.permanente:
                 continue
-            # Rechazo definitivo de la API (datos inválidos): se descarta para no trabar la bandeja.
-        notif.enviada_at = ahora()
-        enviados += 1
-    return enviados
+            notif.mail_estado = EstadoMail.FALLIDO
+        else:
+            if aviso_id is None:
+                notif.mail_estado = EstadoMail.ENVIADO
+                notif.enviada_at = ahora()
+            else:
+                notif.mail_estado = EstadoMail.ENCOLADO
+                notif.mail_aviso_id = aviso_id
+                notif.mail_consultar_at = ahora() + INTERVALO_ESTADO_MAIL
+        procesados += 1
+    return procesados
+
+
+async def consultar_estado_mails(session: AsyncSession, ints: Integraciones, limite: int = 50) -> int:
+    """Consulta correos aceptados. Un fallo de consulta conserva el ID y permite volver a consultar."""
+    api = ints.mail_api
+    if api is None:
+        return 0
+    pendientes = await session.scalars(
+        select(Notificacion)
+        .where(Notificacion.mail_estado == EstadoMail.ENCOLADO, Notificacion.mail_consultar_at <= ahora())
+        .order_by(Notificacion.mail_consultar_at, Notificacion.id)
+        .limit(limite)
+        .with_for_update(skip_locked=True)
+    )
+    completados = 0
+    for notif in pendientes:
+        assert notif.mail_aviso_id is not None and notif.mail_destinatario is not None
+        # El cooldown también se aplica si el proveedor dejó de responder.
+        notif.mail_consultar_at = ahora() + INTERVALO_ESTADO_MAIL
+        try:
+            respuesta = await api.estado(aviso_id=notif.mail_aviso_id)
+        except (ErrorMailApi, ValueError) as e:
+            log.warning(
+                "No se pudo consultar el estado de la notificación %s: %s", notif.id, type(e).__name__
+            )
+            continue
+        estado, enviada_at = interpretar_entrega(respuesta, notif.mail_destinatario)
+        if estado == EstadoMail.ENCOLADO:
+            continue
+        notif.mail_estado = estado
+        if estado == EstadoMail.ENVIADO:
+            notif.enviada_at = enviada_at or ahora()
+        notif.mail_consultar_at = None
+        completados += 1
+    return completados
 
 
 async def simular_fedex(session: AsyncSession, ints: Integraciones) -> int:
@@ -160,6 +203,7 @@ TAREAS: dict[str, Tarea] = {
     "cierre_de_jornada": cierre_de_jornada,
     "recordatorios": enviar_recordatorios,
     "mails": despachar_mails,
+    "estado_mails": consultar_estado_mails,
     "fedex": actualizar_retiros_fedex,
 }
 

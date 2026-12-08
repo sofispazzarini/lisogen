@@ -226,7 +226,7 @@ async def notificar_bioinformaticos(session: AsyncSession, estudio: Estudio) -> 
     )
     prefijo = "URGENTE · " if estudio.urgente else ""
     for uid in ids:
-        notificar(
+        await notificar(
             session,
             uid,
             f"{prefijo}Estudio {estudio.codigo} listo para análisis",

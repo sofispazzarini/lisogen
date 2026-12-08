@@ -161,6 +161,14 @@ class TipoArchivo(StrEnum):
     CUPON_PDF = "CUPON_PDF"
 
 
+class EstadoMail(StrEnum):
+    PENDIENTE = "PENDIENTE"
+    ENCOLADO = "ENCOLADO"
+    ENVIADO = "ENVIADO"
+    FALLIDO = "FALLIDO"
+    HISTORICO = "HISTORICO"
+
+
 class CanalNotif(StrEnum):
     APP = "APP"
     MAIL = "MAIL"

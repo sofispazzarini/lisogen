@@ -115,7 +115,7 @@ async def sellar(session: AsyncSession, ints: Integraciones, lote: Lote) -> None
     for admin_id in await session.scalars(
         select(Usuario.id).where(Usuario.rol == RolUsuario.ADMINISTRATIVO, Usuario.activo.is_(True))
     ):
-        notificar(
+        await notificar(
             session,
             admin_id,
             f"Lote {lote.codigo} sellado{urgente}",

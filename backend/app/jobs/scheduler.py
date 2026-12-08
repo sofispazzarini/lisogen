@@ -18,6 +18,7 @@ PROGRAMACION = {
     # Recordatorios: el día hábil anterior a las 9:00 (S16); se revisa cada 15'.
     "recordatorios": IntervalTrigger(minutes=15, timezone=TZ_AR),
     "mails": IntervalTrigger(seconds=15, timezone=TZ_AR),
+    "estado_mails": IntervalTrigger(minutes=1, timezone=TZ_AR),
     "fedex": IntervalTrigger(minutes=1, timezone=TZ_AR),
 }
 

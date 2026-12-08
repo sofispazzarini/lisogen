@@ -8,10 +8,10 @@ from typing import Literal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import CanalNotif, TipoArchivo
+from app.domain.enums import CanalNotif, EstadoMail, TipoArchivo
 from app.domain.errores import NoEncontrado
 from app.integrations.registro import Integraciones
-from app.models import Archivo, AuditoriaAcceso, Base, Feriado, Notificacion
+from app.models import Archivo, AuditoriaAcceso, Base, Feriado, Notificacion, Usuario
 
 
 def ahora() -> datetime:
@@ -81,7 +81,7 @@ def auditar(
     )
 
 
-def notificar(
+async def notificar(
     session: AsyncSession,
     usuario_id: int,
     asunto: str,
@@ -90,7 +90,9 @@ def notificar(
     *,
     turno_id: int | None = None,
 ) -> None:
-    """Aviso en la bandeja (APP) + mail en la bandeja de salida (lo despacha el job de mails)."""
+    """Crea los avisos y fija el destinatario del correo antes de cualquier intento de envío."""
+    email = await session.scalar(select(Usuario.email).where(Usuario.id == usuario_id))
+    assert email is not None
     for canal in (CanalNotif.APP, CanalNotif.MAIL):
         session.add(
             Notificacion(
@@ -98,6 +100,8 @@ def notificar(
                 estudio_id=estudio_id,
                 turno_id=turno_id,
                 canal=canal,
+                mail_estado=EstadoMail.PENDIENTE if canal == CanalNotif.MAIL else None,
+                mail_destinatario=email if canal == CanalNotif.MAIL else None,
                 asunto=asunto,
                 cuerpo=cuerpo,
             )
