@@ -2,13 +2,15 @@
 
 import asyncio
 import re
-from typing import Any
+from typing import Any, cast
 
 import requests
+from pydantic import ValidationError
 
 from app.config import Settings
 from app.domain.errores import ErrorNegocio
-from app.integrations.ports import VarianteExterna
+from app.integrations.ports import ResultadoDiagnostico, VarianteExterna
+from app.schemas.comun import ClasificacionApigen, HallazgoApigen
 
 CODIGOS_PATOLOGIA = {
     "asmd": "ASMD",
@@ -42,7 +44,7 @@ class ApigenApi:
         *,
         params: dict[str, str | int] | None = None,
         cuerpo: dict[str, Any] | None = None,
-    ) -> list[Any]:
+    ) -> Any:
         try:
             respuesta = requests.request(
                 metodo,
@@ -55,24 +57,40 @@ class ApigenApi:
             )
         except requests.RequestException as exc:
             raise ApigenNoDisponible() from exc
+        if respuesta.status_code == 400 and ruta in (
+            "rpc/resultado_diagnostico",
+            "rpc/hallazgos_secundarios",
+        ):
+            raise ErrorNegocio(
+                "APIGEN_EVALUACION_RECHAZADA",
+                "Apigen rechazó los datos de la evaluación. Revisá la selección.",
+            )
         if respuesta.status_code != 200:
             raise ApigenNoDisponible()
         try:
-            filas = respuesta.json()
+            return respuesta.json()
         except ValueError as exc:
             raise ApigenNoDisponible() from exc
-        if not isinstance(filas, list):
-            raise ApigenNoDisponible()
-        return filas
 
-    async def genes_por_patologia(
-        self, *, codigo: str, grupo_id: str | None = None
-    ) -> list[str]:
+    def _filas(
+        self,
+        metodo: str,
+        ruta: str,
+        *,
+        params: dict[str, str | int] | None = None,
+        cuerpo: dict[str, Any] | None = None,
+    ) -> list[Any]:
+        resultado = self._llamar(metodo, ruta, params=params, cuerpo=cuerpo)
+        if not isinstance(resultado, list):
+            raise ApigenNoDisponible()
+        return resultado
+
+    async def genes_por_patologia(self, *, codigo: str, grupo_id: str | None = None) -> list[str]:
         cuerpo = {"p_patologia": codigo}
         if grupo_id is not None:
             cuerpo["p_grupo_id"] = grupo_id
         filas = await asyncio.to_thread(
-            self._llamar,
+            self._filas,
             "POST",
             "rpc/genes_por_patologia",
             cuerpo=cuerpo,
@@ -85,7 +103,7 @@ class ApigenApi:
         self, *, grupo_id: str, codigo: str, nombre: str, genes: list[str], herencia: str
     ) -> None:
         filas = await asyncio.to_thread(
-            self._llamar,
+            self._filas,
             "POST",
             "rpc/alta_patologia",
             cuerpo={
@@ -101,7 +119,7 @@ class ApigenApi:
 
     async def genes_hallazgos_secundarios(self) -> list[str]:
         filas = await asyncio.to_thread(
-            self._llamar, "GET", "genes_hallazgos_secundarios", params={"select": "gen"}
+            self._filas, "GET", "genes_hallazgos_secundarios", params={"select": "gen"}
         )
         if not all(
             isinstance(fila, dict) and isinstance(fila.get("gen"), str) and fila["gen"] for fila in filas
@@ -112,14 +130,14 @@ class ApigenApi:
     async def _variantes(self, gen: str, limite: int, offset: int, filtro: str = "") -> list[VarianteExterna]:
         params: dict[str, str | int] = {
             "gen": f"eq.{gen}",
-            "select": "id,hgvs_c",
+            "select": "id,hgvs_c,clasificacion",
             "order": "id",
             "limit": limite,
             "offset": offset,
         }
         if filtro:
             params["hgvs_c"] = filtro
-        filas = await asyncio.to_thread(self._llamar, "GET", "variantes", params=params)
+        filas = await asyncio.to_thread(self._filas, "GET", "variantes", params=params)
         variantes = []
         for fila in filas:
             if not isinstance(fila, dict):
@@ -129,7 +147,12 @@ class ApigenApi:
                 raise ApigenNoDisponible()
             if not isinstance(nomenclatura, str) or not nomenclatura:
                 raise ApigenNoDisponible()
-            variantes.append(VarianteExterna(nomenclatura, id_externo))
+            clasificacion = fila.get("clasificacion")
+            if clasificacion not in (None, "patogenica", "probablemente_patogenica", "vus", "benigna"):
+                raise ApigenNoDisponible()
+            variantes.append(
+                VarianteExterna(nomenclatura, id_externo, cast(ClasificacionApigen | None, clasificacion))
+            )
         return variantes
 
     async def variantes_por_gen(
@@ -143,3 +166,58 @@ class ApigenApi:
         filtro = f"eq.{nomenclatura}"
         variantes = await self._variantes(gen, 1, 0, filtro)
         return next((v for v in variantes if v.nomenclatura == nomenclatura), None)
+
+    @staticmethod
+    def _herencias(filas: list[Any], campo: str) -> dict[str, str]:
+        resultado = {}
+        for fila in filas:
+            if not isinstance(fila, dict):
+                raise ApigenNoDisponible()
+            clave, herencia = fila.get(campo), fila.get("herencia")
+            if not isinstance(clave, str) or not isinstance(herencia, str):
+                raise ApigenNoDisponible()
+            resultado[clave] = herencia
+        return resultado
+
+    async def herencias_patologias(self, *, grupo_id: str | None) -> dict[str, str]:
+        filas = await asyncio.to_thread(
+            self._filas,
+            "POST",
+            "rpc/listar_patologias",
+            cuerpo={"p_grupo_id": grupo_id} if grupo_id else {},
+        )
+        return self._herencias(filas, "codigo")
+
+    async def herencias_secundarios(self) -> dict[str, str]:
+        filas = await asyncio.to_thread(
+            self._filas,
+            "GET",
+            "genes_hallazgos_secundarios",
+            params={"select": "gen,herencia"},
+        )
+        return self._herencias(filas, "gen")
+
+    async def resultado_diagnostico(
+        self, *, codigo: str, grupo_id: str | None, variantes: list[str]
+    ) -> ResultadoDiagnostico:
+        cuerpo: dict[str, Any] = {"p_patologia": codigo, "p_variantes": variantes}
+        if grupo_id is not None:
+            cuerpo["p_grupo_id"] = grupo_id
+        resultado = await asyncio.to_thread(self._llamar, "POST", "rpc/resultado_diagnostico", cuerpo=cuerpo)
+        if resultado not in ("positivo", "portador", "negativo"):
+            raise ApigenNoDisponible()
+        return cast(ResultadoDiagnostico, resultado.upper())
+
+    async def evaluar_secundarios(
+        self, *, variantes: list[str], excluir_patologias: list[str]
+    ) -> list[HallazgoApigen]:
+        filas = await asyncio.to_thread(
+            self._filas,
+            "POST",
+            "rpc/hallazgos_secundarios",
+            cuerpo={"p_variantes": variantes, "p_excluir_patologias": excluir_patologias},
+        )
+        try:
+            return [HallazgoApigen.model_validate(fila) for fila in filas]
+        except ValidationError as exc:
+            raise ApigenNoDisponible() from exc

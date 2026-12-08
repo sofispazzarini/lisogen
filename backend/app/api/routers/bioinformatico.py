@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import Ints, Sesion, requiere_rol
 from app.domain.enums import RolUsuario
 from app.models import Usuario
-from app.schemas.comun import Error, EstudioResumen, ResultadoSalida
+from app.schemas.comun import ConflictoResultadoSalida, Error, EstudioResumen, ResultadoSalida
 from app.schemas.roles import EstudioAnalisis, ResultadoEntrada, TomarEntrada, VarianteCatalogo
 from app.services import analisis, resultados
 from app.services.estudios import obtener_estudio
@@ -73,7 +73,7 @@ async def variantes(
     "/estudios/{estudio_id}/resultado",
     response_model=ResultadoSalida,
     summary="Confirmar Resultado (E28)",
-    responses={502: {"model": Error}},
+    responses={409: {"model": ConflictoResultadoSalida}, 502: {"model": Error}},
 )
 async def confirmar(
     estudio_id: int, datos: ResultadoEntrada, bio: Bio, session: Sesion, ints: Ints

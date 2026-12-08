@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { api, ok, type Esquemas } from '@/api/cliente'
 import BadgeEstado from '@/components/BadgeEstado.vue'
+import DesgloseResultado from '@/components/DesgloseResultado.vue'
 import Estado from '@/components/Estado.vue'
 import { usarCarga } from '@/utils/composables'
 import { etiquetaParentesco, fecha } from '@/utils/formato'
@@ -54,7 +55,13 @@ function parentesco(f: Esquemas['FamiliarSalida']): string {
                   <td>{{ e.codigo }}<template v-if="e.tipo === 'REANALISIS'"> (reanálisis)</template></td>
                   <td data-etiqueta="Patologías">{{ e.patologias.join(', ') || '—' }}</td>
                   <td data-etiqueta="Estado"><BadgeEstado :estado="e.estado" /></td>
-                  <td data-etiqueta="Resultado">{{ e.resultado ? RESULTADO[e.resultado] : '—' }}</td>
+                  <td data-etiqueta="Resultado">
+                    <DesgloseResultado v-if="e.formato_resultado === 'POR_PATOLOGIA'" :patologias="e.evaluaciones ?? []" />
+                    <template v-else>
+                      <span v-if="e.formato_resultado === 'LOCAL'">Conclusión local de LisoGen · </span>
+                      {{ e.resultado ? RESULTADO[e.resultado] : '—' }}
+                    </template>
+                  </td>
                   <td data-etiqueta="Fecha">{{ fecha(e.created_at) }}</td>
                 </tr>
               </tbody>

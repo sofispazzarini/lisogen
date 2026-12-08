@@ -30,7 +30,7 @@ from app.models import (
     SnomedConcepto,
     Usuario,
 )
-from app.schemas.comun import Concepto
+from app.schemas.comun import Concepto, ResultadoDetallado
 from app.schemas.roles import (
     AdvertenciaSalida,
     DiagnosticoSalida,
@@ -400,7 +400,7 @@ async def historial_familia(
     ids = [m.id for m in miembros]
     estudios = (
         await session.execute(
-            select(Estudio, Resultado.tipo)
+            select(Estudio, Resultado)
             .outerjoin(Resultado, Resultado.estudio_id == Estudio.id)
             .where(Estudio.paciente_id.in_(ids))
             .order_by(Estudio.created_at.desc(), Estudio.id.desc())
@@ -417,6 +417,10 @@ async def historial_familia(
             patologias.setdefault(eid, []).append(nombre)
     por_paciente: dict[int, list[EstudioFamilia]] = {}
     for e, resultado in estudios:
+        detalle = (
+            ResultadoDetallado.model_validate(resultado.detalle)
+            if resultado is not None and resultado.detalle is not None else None
+        )
         por_paciente.setdefault(e.paciente_id, []).append(
             EstudioFamilia(
                 codigo=e.codigo,
@@ -424,7 +428,9 @@ async def historial_familia(
                 estado=e.estado,
                 estado_etiqueta=etiqueta(e.estado),
                 patologias=patologias.get(e.id, []),
-                resultado=resultado,
+                resultado=resultado.tipo if resultado else None,
+                formato_resultado=detalle.formato if detalle else "HISTORICO" if resultado else None,
+                evaluaciones=detalle.patologias if detalle else [],
                 created_at=e.created_at,
             )
         )

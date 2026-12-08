@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -97,15 +98,73 @@ class TurnoSalida(Esquema):
     consentimiento_url: str | None
 
 
+ClasificacionApigen = Literal["patogenica", "probablemente_patogenica", "vus", "benigna"]
+CopiasVariante = Literal[1, 2]
+FaseVariantes = Literal["CIS", "TRANS"]
+
+
 class VarianteResultado(Esquema):
     gen: str
     nomenclatura: str
     clasificacion: ClasifVariante
     hallazgo_secundario: bool
+    clasificacion_apigen: ClasificacionApigen | None = None
+    copias: CopiasVariante | None = None
+    fase: FaseVariantes | None = None
+
+
+class EvaluacionPatologia(Esquema):
+    nombre: str
+    codigo: str | None
+    grupo_id: str | None
+    resultado: Literal["POSITIVO", "PORTADOR", "NEGATIVO", "NO_EVALUABLE"]
+    motivo: str | None = None
+
+
+class GenNoEvaluable(Esquema):
+    gen: str
+    motivo: str
+
+
+class HallazgoApigen(Esquema):
+    gen: str
+    hgvs_c: str
+    clasificacion: ClasificacionApigen
+    condicion: str
+    herencia: str
+    copias: int
+
+
+class EvaluacionSecundaria(Esquema):
+    estado: Literal["COMPLETA", "PARCIAL", "NO_CONCLUYENTE"]
+    hallazgos: list[HallazgoApigen]
+    no_evaluables: list[GenNoEvaluable]
+
+
+class ResultadoDetallado(Esquema):
+    formato: Literal["LOCAL", "POR_PATOLOGIA"]
+    patologias: list[EvaluacionPatologia] = Field(default_factory=list)
+    secundarios: EvaluacionSecundaria | None = None
+    variantes: list[VarianteResultado] = Field(default_factory=list)
+
+
+class DiscrepanciaClasificacion(Esquema):
+    gen: str
+    nomenclatura: str
+    clasificacion: ClasifVariante
+    clasificacion_apigen: ClasificacionApigen
+
+
+class ConflictoResultadoSalida(Error):
+    huella: str | None = None
+    diferencias: list[DiscrepanciaClasificacion] = Field(default_factory=list)
 
 
 class ResultadoSalida(Esquema):
-    tipo: TipoResultado
+    tipo: TipoResultado | None
+    formato: Literal["HISTORICO", "LOCAL", "POR_PATOLOGIA"] = "HISTORICO"
+    patologias: list[EvaluacionPatologia] = Field(default_factory=list)
+    secundarios: EvaluacionSecundaria | None = None
     confirmado_at: datetime
     variantes: list[VarianteResultado]
     pdf_url: str | None

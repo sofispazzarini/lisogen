@@ -185,11 +185,11 @@ async def test_estudio_particular_recorre_todos_los_estados(
             headers=headers(bio),
         )
     )
-    assert resultado["tipo"] == "POSITIVO"
+    assert resultado["tipo"] is None and resultado["patologias"][0]["resultado"] == "POSITIVO"
 
     # E13 Paciente
     visto = await ok(await cliente.get(f"/paciente/estudios/{eid}/resultado", headers=headers(paciente)))
-    assert visto["tipo"] == "POSITIVO" and visto["pdf_url"]
+    assert visto["patologias"] == resultado["patologias"] and visto["pdf_url"]
 
     assert await _historial(cliente, admin, eid) == [
         "CREADO",

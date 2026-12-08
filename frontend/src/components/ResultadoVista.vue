@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Esquemas } from '@/api/cliente'
+import DesgloseResultado from '@/components/DesgloseResultado.vue'
 import { fechaHora, titulo } from '@/utils/formato'
 
 defineProps<{ resultado: Esquemas['ResultadoSalida'] }>()
@@ -13,10 +14,32 @@ const TEXTO: Record<Esquemas['TipoResultado'], string> = {
 
 <template>
   <div class="resultado">
-    <div class="tipo" :class="`tipo--${resultado.tipo}`">
+    <div v-if="resultado.formato === 'POR_PATOLOGIA'">
+      <h3>Evaluación por patología</h3>
+      <DesgloseResultado :patologias="resultado.patologias ?? []" />
+    </div>
+    <div v-else-if="resultado.tipo" class="tipo" :class="`tipo--${resultado.tipo}`">
+      <span v-if="resultado.formato === 'LOCAL'">Conclusión local de LisoGen</span>
       <strong>{{ titulo(resultado.tipo) }}</strong>
       <span>{{ TEXTO[resultado.tipo] }}</span>
     </div>
+    <section v-if="resultado.secundarios">
+      <h3>Hallazgos secundarios</h3>
+      <p v-if="resultado.secundarios.estado === 'NO_CONCLUYENTE'">Evaluación no concluyente por falta de datos.</p>
+      <p v-else-if="resultado.secundarios.estado === 'PARCIAL'">Evaluación parcial.</p>
+      <p v-else-if="!resultado.secundarios.hallazgos.length">Sin hallazgos.</p>
+      <ul v-if="resultado.secundarios.hallazgos.length" class="lista-plana">
+        <li v-for="(h, i) in resultado.secundarios.hallazgos" :key="i">
+          <strong>{{ h.gen }}</strong> <code>{{ h.hgvs_c }}</code>
+          · {{ h.condicion }} · {{ titulo(h.herencia) }} · {{ h.copias }} copia(s)
+        </li>
+      </ul>
+      <ul v-if="resultado.secundarios.no_evaluables.length" class="lista-plana">
+        <li v-for="g in resultado.secundarios.no_evaluables" :key="g.gen">
+          <strong>{{ g.gen }}</strong> · No evaluable. {{ g.motivo }}
+        </li>
+      </ul>
+    </section>
     <p class="suave">Confirmado el {{ fechaHora(resultado.confirmado_at) }}.</p>
     <div class="tabla-contenedor">
       <table v-if="resultado.variantes.length" class="tabla tabla--apilable">
@@ -25,8 +48,19 @@ const TEXTO: Record<Esquemas['TipoResultado'], string> = {
           <tr v-for="v in resultado.variantes" :key="`${v.gen}-${v.nomenclatura}`">
             <td><strong>{{ v.gen }}</strong></td>
             <td data-etiqueta="Variante"><code>{{ v.nomenclatura }}</code></td>
-            <td data-etiqueta="Clasificación">{{ titulo(v.clasificacion) }}</td>
-            <td><span v-if="v.hallazgo_secundario" class="suave">Hallazgo secundario</span></td>
+            <td data-etiqueta="Clasificación">
+              <template v-if="v.clasificacion_apigen">
+                Bioinformático: {{ titulo(v.clasificacion) }} · Apigen: {{ titulo(v.clasificacion_apigen) }}
+              </template>
+              <template v-else>{{ titulo(v.clasificacion) }}</template>
+            </td>
+            <td>
+              <span v-if="v.hallazgo_secundario" class="suave">
+                {{ resultado.formato === 'HISTORICO' || !resultado.formato ? 'Hallazgo secundario' : 'Gen secundario solicitado' }}
+              </span>
+              <span v-if="v.copias"> · {{ v.copias }} copia(s)</span>
+              <span v-if="v.fase"> · Fase {{ v.fase }}</span>
+            </td>
           </tr>
         </tbody>
       </table>

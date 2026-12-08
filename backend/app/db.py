@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.config import get_settings
 
 PostCommit = Callable[[], Awaitable[Any]]
+log = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
 _sessionmaker: async_sessionmaker[AsyncSession] | None = None
@@ -30,7 +32,21 @@ def al_confirmar(session: AsyncSession, accion: PostCommit) -> None:
     session.info.setdefault("post_commit", []).append(accion)
 
 
+def al_revertir(session: AsyncSession, accion: PostCommit) -> None:
+    session.info.setdefault("post_rollback", []).append(accion)
+
+
+async def ejecutar_post_rollback(session: AsyncSession) -> None:
+    acciones: list[PostCommit] = session.info.pop("post_rollback", [])
+    for accion in acciones:
+        try:
+            await accion()
+        except Exception:
+            log.exception("Falló la limpieza de un archivo de una operación revertida")
+
+
 async def ejecutar_post_commit(session: AsyncSession) -> None:
+    session.info.pop("post_rollback", None)
     acciones: list[PostCommit] = session.info.pop("post_commit", [])
     for accion in acciones:
         await accion()
@@ -47,6 +63,7 @@ async def get_session() -> AsyncIterator[AsyncSession]:
             await session.commit()
         except BaseException:
             await session.rollback()
+            await ejecutar_post_rollback(session)
             raise
         await ejecutar_post_commit(session)
         await session.commit()

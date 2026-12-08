@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.domain.errores import ErrorNegocio
+from app.domain.errores import DiscrepanciaResultado, ErrorNegocio
 
 
 def _cuerpo(code: str, message: str) -> dict[str, str]:
@@ -17,6 +17,8 @@ async def _error_negocio(_: Request, exc: Exception) -> JSONResponse:
     cuerpo: dict[str, object] = {**_cuerpo(exc.code, exc.message)}
     if exc.campos:
         cuerpo["campos"] = exc.campos
+    if isinstance(exc, DiscrepanciaResultado):
+        cuerpo.update(huella=exc.huella, diferencias=exc.diferencias)
     return JSONResponse(cuerpo, status_code=exc.status, headers=headers)
 
 

@@ -1,11 +1,14 @@
 """E27 Tomar Estudio para análisis y E28 Cargar Variantes (Resultado)."""
 
+import hashlib
+import json
+
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import EstadoEstudio, OrigenGen, RolUsuario, TipoArchivo, TipoResultado
-from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado, SinPermiso
+from app.domain.errores import Conflicto, DiscrepanciaResultado, ErrorNegocio, NoEncontrado, SinPermiso
 from app.domain.reglas import tipo_resultado
 from app.integrations.pdf import generar_pdf
 from app.integrations.ports import VarianteExterna
@@ -21,9 +24,9 @@ from app.models import (
     Usuario,
     Variante,
 )
-from app.schemas.comun import EstudioResumen
+from app.schemas.comun import EstudioResumen, ResultadoDetallado, VarianteResultado
 from app.schemas.roles import EstudioAnalisis, ResultadoEntrada, VarianteCatalogo
-from app.services import consultas
+from app.services import consultas, evaluacion_apigen
 from app.services.comun import ahora, guardar_archivo, url_archivo
 from app.services.estudios import obtener_estudio
 from app.services.transiciones import transicionar
@@ -120,7 +123,12 @@ async def variantes_de_gen(
     externas = await ints.para_estudio(estudio.id).bioinformatica.variantes_por_gen(
         gen=gen.simbolo, texto=texto, limite=limite, offset=offset
     )
-    return [VarianteCatalogo(nomenclatura=v.nomenclatura, id_externo=v.id_externo) for v in externas]
+    return [
+        VarianteCatalogo(
+            nomenclatura=v.nomenclatura, id_externo=v.id_externo, clasificacion_apigen=v.clasificacion
+        )
+        for v in externas
+    ]
 
 
 async def _guardar_variantes(
@@ -156,8 +164,65 @@ _CONCLUSION = {
 }
 
 
-def _clasificacion(rv: ResultadoVariante) -> str:
-    return rv.clasificacion.value.replace("_", " ").lower()
+_EQUIVALENCIA_APIGEN = {
+    "PATOGENICA": "patogenica",
+    "SIGNIFICADO_INCIERTO": "vus",
+    "BENIGNA": "benigna",
+}
+
+
+def _verificar_discrepancias(
+    estudio_id: int,
+    datos: ResultadoEntrada,
+    variantes: list[VarianteResultado],
+    ids_externos: list[str],
+) -> None:
+    diferencias = [
+        {
+            "gen": v.gen,
+            "nomenclatura": v.nomenclatura,
+            "clasificacion": v.clasificacion.value,
+            "clasificacion_apigen": v.clasificacion_apigen,
+        }
+        for v in variantes
+        if v.clasificacion_apigen is not None
+        and v.clasificacion_apigen != _EQUIVALENCIA_APIGEN[v.clasificacion.value]
+    ]
+    if not diferencias:
+        return
+    evidencia = json.dumps(
+        [estudio_id, [v.model_dump(mode="json") for v in variantes], ids_externos, datos.fases],
+        sort_keys=True,
+    )
+    huella = hashlib.sha256(evidencia.encode()).hexdigest()
+    if datos.aceptar_discrepancias != huella:
+        raise DiscrepanciaResultado(huella, diferencias)
+
+
+def _lineas_informe(detalle: ResultadoDetallado, tipo: TipoResultado | None) -> list[str]:
+    if tipo is not None:
+        lineas = [f"Conclusión local de LisoGen: {tipo.value.replace('_', ' ')}", _CONCLUSION[tipo]]
+    else:
+        lineas = ["Evaluación por patología"]
+        if all(p.resultado == "NO_EVALUABLE" for p in detalle.patologias):
+            lineas.append("No se pudo evaluar ninguna de las patologías.")
+        for p in detalle.patologias:
+            resultado = p.resultado.replace("_", " ").capitalize()
+            lineas.append(f"  - {p.nombre}: {resultado}" + (f". {p.motivo}" if p.motivo else ""))
+    secundarios = detalle.secundarios
+    if secundarios is not None:
+        lineas += ["", "Hallazgos secundarios"]
+        if secundarios.estado == "NO_CONCLUYENTE":
+            lineas.append("Evaluación no concluyente por falta de datos.")
+        elif secundarios.estado == "PARCIAL":
+            lineas.append("Evaluación parcial.")
+        elif not secundarios.hallazgos:
+            lineas.append("Sin hallazgos.")
+        for h in secundarios.hallazgos:
+            lineas.append(f"  - {h.gen} {h.hgvs_c}: {h.condicion}. {h.herencia}, {h.copias} copia(s).")
+        for g in secundarios.no_evaluables:
+            lineas.append(f"  - {g.gen}: No evaluable. {g.motivo}")
+    return lineas
 
 
 async def confirmar_resultado(
@@ -166,68 +231,94 @@ async def confirmar_resultado(
     """E28: registra las Variantes y su clasificación, genera el PDF del Resultado y avisa al Médico
     Tratante y al Paciente. Sin Variantes → NEGATIVO (excepción de E28)."""
     estudio = await obtener_estudio(session, estudio_id, para_actualizar=True)
-    if estudio.estado != EstadoEstudio.EN_ANALISIS:
+    if estudio.estado not in (EstadoEstudio.EN_ANALISIS, EstadoEstudio.FINALIZADO):
         raise Conflicto("ESTUDIO_NO_EN_ANALISIS", "Primero tenés que tomar el Estudio.")
     if estudio.bioinformatico_id != bio.id or bio.rol != RolUsuario.BIOINFORMATICO:
         raise SinPermiso("Ese Estudio lo está analizando otro Bioinformático.")
+    if estudio.estado == EstadoEstudio.FINALIZADO:
+        confirmado = await session.scalar(select(Resultado).where(Resultado.estudio_id == estudio.id))
+        if confirmado is not None:
+            return confirmado
+    if estudio.estado != EstadoEstudio.EN_ANALISIS:
+        raise Conflicto("ESTUDIO_NO_EN_ANALISIS", "Primero tenés que tomar el Estudio.")
     catalogo = ints.para_estudio(estudio.id).bioinformatica
     seleccionadas: dict[tuple[int, str], VarianteExterna] = {}
-    elegidas = []
-    for v in datos.variantes:
-        gen, eg = await _gen_del_estudio(session, estudio, v.gen)
-        clave = (gen.id, v.nomenclatura)
+    variantes_por_clave: dict[tuple[int, str], VarianteResultado] = {}
+    for entrada in datos.variantes:
+        gen, eg = await _gen_del_estudio(session, estudio, entrada.gen)
+        clave = (gen.id, entrada.nomenclatura)
         if clave in seleccionadas:
-            raise ErrorNegocio("VARIANTE_REPETIDA", f"La Variante {v.gen} {v.nomenclatura} está repetida.")
-        externa = await catalogo.variante_exacta(gen=gen.simbolo, nomenclatura=v.nomenclatura)
+            raise ErrorNegocio(
+                "VARIANTE_REPETIDA", f"La Variante {entrada.gen} {entrada.nomenclatura} está repetida."
+            )
+        externa = await catalogo.variante_exacta(gen=gen.simbolo, nomenclatura=entrada.nomenclatura)
         if externa is None:
             raise ErrorNegocio(
                 "VARIANTE_DESCONOCIDA",
-                f"La API de bioinformática no informa la Variante {v.nomenclatura} en {gen.simbolo}.",
+                f"La API de bioinformática no informa la Variante {entrada.nomenclatura} en {gen.simbolo}.",
             )
         seleccionadas[clave] = externa
-        elegidas.append((gen, eg, v))
-
-    guardadas = await _guardar_variantes(session, seleccionadas)
-    filas: list[tuple[Gen, Variante, ResultadoVariante]] = []
-    for gen, eg, v in elegidas:
-        variante = guardadas[gen.id, v.nomenclatura]
-        filas.append(
-            (
-                gen,
-                variante,
-                ResultadoVariante(
-                    variante_id=variante.id,
-                    clasificacion=v.clasificacion,
-                    hallazgo_secundario=eg.origen == OrigenGen.HALLAZGO_SECUNDARIO,
-                ),
-            )
+        variantes_por_clave[clave] = VarianteResultado(
+            gen=gen.simbolo,
+            nomenclatura=entrada.nomenclatura,
+            clasificacion=entrada.clasificacion,
+            clasificacion_apigen=externa.clasificacion,
+            hallazgo_secundario=eg.origen == OrigenGen.HALLAZGO_SECUNDARIO,
+            copias=entrada.copias,
+            fase=datos.fases.get(gen.simbolo),
         )
-    # SUPUESTO S5: los hallazgos secundarios no definen el tipo de Resultado
-    tipo = tipo_resultado(rv.clasificacion for _, _, rv in filas if not rv.hallazgo_secundario)
-    resultado = Resultado(estudio_id=estudio.id, tipo=tipo, confirmado_por=bio.id)
+
+    variantes = list(variantes_por_clave.values())
+    _verificar_discrepancias(estudio.id, datos, variantes, [v.id_externo for v in seleccionadas.values()])
+    genes = await consultas.genes_del_estudio(session, estudio.id)
+    patologias = await evaluacion_apigen.patologias_del_estudio(session, estudio.id)
+    secundarios = {g.simbolo for g in genes if g.origen == OrigenGen.HALLAZGO_SECUNDARIO.value}
+    analizados = [g.simbolo for g in genes if g.simbolo not in secundarios]
+    detalle = await evaluacion_apigen.evaluar(
+        catalogo, estudio, patologias, {g.simbolo for g in genes}, secundarios, variantes
+    )
+    tipo = (
+        None
+        if patologias
+        else tipo_resultado(v.clasificacion for v in variantes if not v.hallazgo_secundario)
+    )
+    resultado = Resultado(
+        estudio_id=estudio.id, tipo=tipo, confirmado_por=bio.id, detalle=detalle.model_dump(mode="json")
+    )
+    guardadas = await _guardar_variantes(session, seleccionadas)
     session.add(resultado)
     await session.flush()
-    for _, _, rv in filas:
-        rv.resultado_id = resultado.id
-        session.add(rv)
+    session.add_all(
+        ResultadoVariante(
+            resultado_id=resultado.id,
+            variante_id=guardadas[clave].id,
+            clasificacion=v.clasificacion,
+            hallazgo_secundario=v.hallazgo_secundario,
+        )
+        for clave, v in variantes_por_clave.items()
+    )
 
     paciente = await session.get(Paciente, estudio.paciente_id)
     assert paciente is not None
-    genes = await consultas.genes_del_estudio(session, estudio.id)
-    analizados = [g.simbolo for g in genes if g.origen != OrigenGen.HALLAZGO_SECUNDARIO.value]
     lineas = [
         f"Estudio: {estudio.codigo} ({estudio.tipo.value.title()})",
         f"Paciente: {paciente.nombre_completo} - DNI {paciente.dni}",
         f"Genes analizados: {', '.join(analizados)}",
         "",
-        f"RESULTADO: {tipo.value.replace('_', ' ')}",
-        _CONCLUSION[tipo],
+        *_lineas_informe(detalle, tipo),
         "",
-        "Variantes identificadas:" if filas else "Variantes identificadas: ninguna.",
+        "Variantes identificadas:" if variantes else "Variantes identificadas: ninguna.",
     ]
-    for gen, variante, rv in filas:
-        extra = " (hallazgo secundario)" if rv.hallazgo_secundario else ""
-        lineas.append(f"  - {gen.simbolo} {variante.nomenclatura}: {_clasificacion(rv)}{extra}")
+    for v in variantes:
+        clasificacion = v.clasificacion.value.lower().replace("_", " ")
+        linea = f"  - {v.gen} {v.nomenclatura}: Bioinformático {clasificacion}"
+        if v.clasificacion_apigen is not None:
+            linea += f" / Apigen {v.clasificacion_apigen.replace('_', ' ')}"
+        if v.copias is not None:
+            linea += f" / Copias: {v.copias}"
+        if v.fase is not None:
+            linea += f" / Fase: {v.fase}"
+        lineas.append(linea)
     lineas += [
         "",
         f"Informe confirmado por {bio.nombre_completo} el {ahora().astimezone().strftime('%d/%m/%Y')}.",
@@ -243,9 +334,8 @@ async def confirmar_resultado(
             mime="application/pdf",
             contenido=pdf,
             subido_por=bio.id,
+            limpiar_al_revertir=True,
         )
     ).id
-    await transicionar(
-        session, estudio, EstadoEstudio.FINALIZADO, bio, f"Resultado {tipo.value.replace('_', ' ')}"
-    )
+    await transicionar(session, estudio, EstadoEstudio.FINALIZADO, bio, "Resultado disponible")
     return resultado
