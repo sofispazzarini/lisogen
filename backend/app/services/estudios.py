@@ -12,6 +12,7 @@ from app.domain.enums import (
 )
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.domain.reglas import es_urgente
+from app.integrations.apigen_api import ApigenNoDisponible
 from app.integrations.registro import Integraciones
 from app.models import (
     DatosCrudos,
@@ -90,11 +91,30 @@ async def _guardar_genes_de_patologias(session: AsyncSession, pares: set[tuple[i
 
 async def genes_de_patologia(session: AsyncSession, ints: Integraciones, patologia: Patologia) -> list[Gen]:
     """E4 ep. 2: consulta la API de bioinformática y cachea el resultado en patologia_gen."""
-    simbolos = await ints.bioinformatica.genes_por_patologia(patologia=patologia.nombre)
+    simbolos = await _consultar_genes(ints, patologia)
     ordenados = list(dict.fromkeys(s.upper() for s in simbolos))
     genes = await _guardar_genes(session, set(ordenados))
     await _guardar_genes_de_patologias(session, {(patologia.id, gen.id) for gen in genes.values()})
     return [genes[s] for s in ordenados]
+
+
+async def _consultar_genes(ints: Integraciones, patologia: Patologia) -> list[str]:
+    etiqueta = f"{patologia.nombre} ({patologia.apigen_codigo})"
+    if patologia.apigen_codigo is None:
+        raise ErrorNegocio(
+            "PATOLOGIA_SIN_VINCULO_APIGEN", f"{patologia.nombre} no tiene un código vinculado a Apigen."
+        )
+    try:
+        genes = await ints.bioinformatica.genes_por_patologia(
+            codigo=patologia.apigen_codigo, grupo_id=patologia.apigen_grupo_id
+        )
+    except ApigenNoDisponible as exc:
+        raise ErrorNegocio(
+            exc.code, f"No se pudieron consultar los genes de {etiqueta} en Apigen.", 502
+        ) from exc
+    if not genes:
+        raise ErrorNegocio("PATOLOGIA_SIN_GENES_APIGEN", f"Apigen no devolvió genes para {etiqueta}.")
+    return genes
 
 
 async def _armar_genes(
@@ -109,7 +129,9 @@ async def _armar_genes(
     """Registra los genes del Estudio y devuelve cuántos cuentan para el Presupuesto."""
     excluir = excluir or set()
     por_patologia = {
-        p.id: await ints.bioinformatica.genes_por_patologia(patologia=p.nombre) for p in patologias
+        p.id: await _consultar_genes(ints, p)
+        for p in patologias
+        if p.apigen_codigo is not None or not manuales
     }
     secundarios = await ints.bioinformatica.genes_hallazgos_secundarios() if hallazgos else []
     simbolos = {s.upper() for lista in por_patologia.values() for s in lista}

@@ -20,6 +20,7 @@ from app.schemas.roles import (
     CuponSalida,
     GenerarCuponesEntrada,
     MedicoSalida,
+    PatologiaApigenAlta,
     PatologiaEntrada,
     PatologiaSalida,
 )
@@ -56,9 +57,12 @@ async def listar_patologias(_: Gerente, session: Sesion) -> list[PatologiaSalida
     response_model=PatologiaSalida,
     status_code=status.HTTP_201_CREATED,
     summary="Dar de alta Patología (E30)",
+    responses={502: {"model": Error}, 503: {"model": Error}},
 )
-async def alta_patologia(datos: PatologiaEntrada, _: Gerente, session: Sesion) -> PatologiaSalida:
-    patologia = await patologias.dar_de_alta(session, datos)
+async def alta_patologia(
+    datos: PatologiaApigenAlta, _: Gerente, session: Sesion, ints: Ints
+) -> PatologiaSalida:
+    patologia = await patologias.dar_de_alta(session, ints, datos)
     return await _patologia(session, patologia.id)
 
 

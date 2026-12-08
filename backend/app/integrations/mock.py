@@ -88,8 +88,18 @@ def _normalizar(texto: str) -> str:
 
 
 class BioinformaticaMock:
-    async def genes_por_patologia(self, *, patologia: str) -> list[str]:
-        return list(GENES_POR_PATOLOGIA.get(_normalizar(patologia), []))
+    def __init__(self) -> None:
+        self.patologias_del_grupo: dict[tuple[str, str], list[str]] = {}
+
+    async def genes_por_patologia(self, *, codigo: str, grupo_id: str | None = None) -> list[str]:
+        if grupo_id is not None:
+            return list(self.patologias_del_grupo.get((grupo_id, codigo), []))
+        return list(GENES_POR_PATOLOGIA.get("mps 1" if codigo == "MPS1" else codigo.lower(), []))
+
+    async def alta_patologia(
+        self, *, grupo_id: str, codigo: str, nombre: str, genes: list[str], herencia: str
+    ) -> None:
+        self.patologias_del_grupo[grupo_id, codigo] = list(genes)
 
     async def genes_hallazgos_secundarios(self) -> list[str]:
         return list(GENES_HALLAZGOS_SECUNDARIOS)

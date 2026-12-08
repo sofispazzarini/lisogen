@@ -60,9 +60,8 @@ def servidor() -> Iterator[tuple[ApigenApi, list[dict[str, Any]], list[tuple[int
 async def test_genes_por_patologia_y_hallazgos(servidor) -> None:
     api, pedidos, respuestas = servidor
     respuestas.extend([(200, ["IDUA"]), (200, [{"gen": "BRCA1"}, {"gen": "BRCA2"}])])
-    assert await api.genes_por_patologia(patologia="MPS 1") == ["IDUA"]
+    assert await api.genes_por_patologia(codigo="MPS1") == ["IDUA"]
     assert await api.genes_hallazgos_secundarios() == ["BRCA1", "BRCA2"]
-    assert await api.genes_por_patologia(patologia="Patología local") == []
     assert pedidos == [
         {
             "metodo": "POST",
@@ -78,6 +77,25 @@ async def test_genes_por_patologia_y_hallazgos(servidor) -> None:
             "apikey": "clave-prueba",
             "cuerpo": None,
         },
+    ]
+
+
+async def test_alta_y_consulta_de_patologia_del_grupo(servidor) -> None:
+    api, pedidos, respuestas = servidor
+    respuestas.extend([(200, [{"codigo": "LOCAL"}]), (200, ["GEN1"])])
+    await api.alta_patologia(
+        grupo_id="grupo-prueba", codigo="LOCAL", nombre="Patología de prueba",
+        genes=["GEN1"], herencia="ligada_al_x",
+    )
+    assert await api.genes_por_patologia(codigo="LOCAL", grupo_id="grupo-prueba") == ["GEN1"]
+    assert [(p["metodo"], p["ruta"], p["cuerpo"]) for p in pedidos] == [
+        ("POST", "/rest/v1/rpc/alta_patologia", {
+            "p_grupo_id": "grupo-prueba", "p_codigo": "LOCAL", "p_nombre": "Patología de prueba",
+            "p_genes": ["GEN1"], "p_herencia": "ligada_al_x",
+        }),
+        ("POST", "/rest/v1/rpc/genes_por_patologia", {
+            "p_patologia": "LOCAL", "p_grupo_id": "grupo-prueba",
+        }),
     ]
 
 

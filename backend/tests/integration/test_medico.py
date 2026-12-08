@@ -728,7 +728,7 @@ async def test_alta_estudio_revierte_si_fallan_los_hallazgos(
     adaptadores: Adaptadores,
 ) -> None:
     class CatalogoCaido(BioinformaticaMock):
-        async def genes_por_patologia(self, *, patologia: str) -> list[str]:
+        async def genes_por_patologia(self, *, codigo: str, grupo_id: str | None = None) -> list[str]:
             return ["GENNUEVO"]
 
         async def genes_hallazgos_secundarios(self) -> list[str]:

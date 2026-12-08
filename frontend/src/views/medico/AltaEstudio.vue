@@ -39,7 +39,9 @@ async function cargarGenes(ids: number[]): Promise<void> {
 }
 
 watch(() => [...form.patologia_ids], cargarGenes)
-const errorGenes = computed(() => form.patologia_ids.map((id) => erroresGenes.value[id]).find(Boolean))
+const erroresSeleccionados = computed(() =>
+  form.patologia_ids.filter((id) => erroresGenes.value[id]),
+)
 
 const genesApi = computed(() => [...new Set(form.patologia_ids.flatMap((id) => sugeridos.value[id]?.genes ?? []))])
 const genesManuales = computed(() =>
@@ -94,11 +96,16 @@ async function enviar(): Promise<void> {
           <legend>Patologías sospechadas</legend>
           <label v-for="p in patologias ?? []" :key="p.id" class="fila">
             <input v-model="form.patologia_ids" type="checkbox" :value="p.id" /> {{ p.nombre }}
-            <span v-if="sugeridos[p.id]" class="suave">· {{ sugeridos[p.id]!.genes.join(', ') }}</span>
+            <span v-if="sugeridos[p.id]?.vinculada_apigen === false" class="suave">
+              · Sin vínculo con Apigen. Cargá sus genes manualmente.
+            </span>
+            <span v-else-if="sugeridos[p.id]" class="suave">· {{ sugeridos[p.id]!.genes.join(', ') }}</span>
           </label>
         </fieldset>
-        <div v-if="errorGenes" class="fila">
-          <Alerta tipo="error">{{ errorGenes }}</Alerta>
+        <div v-if="erroresSeleccionados.length" class="fila">
+          <Alerta v-for="id in erroresSeleccionados" :key="id" tipo="error">
+            {{ patologias?.find((p) => p.id === id)?.nombre }} · {{ erroresGenes[id] }}
+          </Alerta>
           <button class="boton" type="button" @click="cargarGenes(form.patologia_ids)">Reintentar consulta</button>
         </div>
         <label class="campo">

@@ -103,6 +103,14 @@ docs/      Escenarios, LEL, TRAZABILIDAD, DECISIONES
 
 ## Documentación
 
+Para publicar patologías en Apigen, configurá `APIGEN_MODO=api`, `APIGEN_API_URL`,
+`APIGEN_API_KEY` y el `APIGEN_GRUPO_ID` asignado al equipo. Si falla la confirmación
+del alta, reintentá con el mismo código y los mismos datos. El vínculo guarda el
+grupo y el código aunque después se edite el nombre en LisoGen. La migración vincula
+las cinco patologías base que conservan sus nombres reconocidos y mantiene sus
+relaciones con genes. Las patologías previas sin un código reconocido siguen
+disponibles para carga manual de genes.
+
 - [`schema.sql`](schema.sql): modelo de datos de referencia (PostgreSQL 16).
 - [`docs/Escenarios.pdf`](docs/Escenarios.pdf): Escenarios E1–E33.
 - [`docs/Glosario_LEL.pdf`](docs/Glosario_LEL.pdf): vocabulario del dominio (LEL).

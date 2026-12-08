@@ -1650,6 +1650,7 @@ export interface components {
         Body_datos_crudos_administrativo_estudios__estudio_id__datos_crudos_post: {
             /**
              * Archivo
+             * Format: binary
              * @description Archivo de datos crudos recibido de Corea
              */
             archivo: string;
@@ -1658,6 +1659,7 @@ export interface components {
         Body_reautorizacion_paciente_estudios__estudio_id__reautorizacion_post: {
             /**
              * Archivo
+             * Format: binary
              * @description PDF de la decisión judicial
              */
             archivo: string;
@@ -2188,6 +2190,8 @@ export interface components {
             patologia: string;
             /** Patologia Id */
             patologia_id: number;
+            /** Vinculada Apigen */
+            vinculada_apigen: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2607,6 +2611,29 @@ export interface components {
          * @enum {string}
          */
         Parentesco: "PADRE" | "MADRE" | "HERMANO" | "HERMANA" | "HIJO" | "HIJA" | "ABUELO" | "ABUELA" | "TIO" | "TIA" | "PRIMO" | "PRIMA" | "OTRO";
+        /** PatologiaApigenAlta */
+        PatologiaApigenAlta: {
+            /** Apigen Codigo */
+            apigen_codigo: string;
+            /**
+             * Es Pompe
+             * @default false
+             */
+            es_pompe: boolean;
+            /** Genes */
+            genes: string[];
+            /**
+             * Herencia
+             * @enum {string}
+             */
+            herencia: "autosomica_recesiva" | "ligada_al_x";
+            /** Nombre */
+            nombre: string;
+            /** Secundarios Ids */
+            secundarios_ids: number[];
+            /** Sintoma Cardinal Id */
+            sintoma_cardinal_id: number;
+        };
         /** PatologiaEntrada */
         PatologiaEntrada: {
             /**
@@ -5265,7 +5292,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PatologiaEntrada"];
+                "application/json": components["schemas"]["PatologiaApigenAlta"];
             };
         };
         responses: {
@@ -5307,6 +5334,24 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

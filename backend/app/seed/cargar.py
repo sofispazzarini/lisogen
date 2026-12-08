@@ -57,7 +57,12 @@ async def _catalogos(session: AsyncSession) -> None:
 
     genes = {g.simbolo: g.id for g in await session.scalars(select(Gen))}
     for nombre, (cardinal, secundarios, es_pompe, simbolos_pat) in datos.PATOLOGIAS.items():
-        patologia = Patologia(nombre=nombre, sintoma_cardinal_id=cardinal, es_pompe=es_pompe)
+        patologia = Patologia(
+            nombre=nombre,
+            sintoma_cardinal_id=cardinal,
+            es_pompe=es_pompe,
+            apigen_codigo=nombre.upper().replace(" ", ""),
+        )
         patologia.secundarios = [PatologiaSintomaSecundario(concept_id=c) for c in secundarios]
         session.add(patologia)
         await session.flush()

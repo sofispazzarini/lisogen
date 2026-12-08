@@ -41,7 +41,7 @@ class ApigenApi:
         ruta: str,
         *,
         params: dict[str, str | int] | None = None,
-        cuerpo: dict[str, str] | None = None,
+        cuerpo: dict[str, Any] | None = None,
     ) -> list[Any]:
         try:
             respuesta = requests.request(
@@ -65,21 +65,39 @@ class ApigenApi:
             raise ApigenNoDisponible()
         return filas
 
-    async def genes_por_patologia(self, *, patologia: str) -> list[str]:
-        codigo = CODIGOS_PATOLOGIA.get(patologia.strip().casefold())
-        if codigo is None:
-            return []  # Las patologías locales pueden usar los genes cargados a mano.
+    async def genes_por_patologia(
+        self, *, codigo: str, grupo_id: str | None = None
+    ) -> list[str]:
+        cuerpo = {"p_patologia": codigo}
+        if grupo_id is not None:
+            cuerpo["p_grupo_id"] = grupo_id
         filas = await asyncio.to_thread(
             self._llamar,
             "POST",
             "rpc/genes_por_patologia",
-            cuerpo={
-                "p_patologia": codigo,
-            },
+            cuerpo=cuerpo,
         )
         if not all(isinstance(gen, str) and gen for gen in filas):
             raise ApigenNoDisponible()
         return filas
+
+    async def alta_patologia(
+        self, *, grupo_id: str, codigo: str, nombre: str, genes: list[str], herencia: str
+    ) -> None:
+        filas = await asyncio.to_thread(
+            self._llamar,
+            "POST",
+            "rpc/alta_patologia",
+            cuerpo={
+                "p_grupo_id": grupo_id,
+                "p_codigo": codigo,
+                "p_nombre": nombre,
+                "p_genes": genes,
+                "p_herencia": herencia,
+            },
+        )
+        if len(filas) != 1 or not isinstance(filas[0], dict) or filas[0].get("codigo") != codigo:
+            raise ApigenNoDisponible()
 
     async def genes_hallazgos_secundarios(self) -> list[str]:
         filas = await asyncio.to_thread(
