@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import MiTurno from '@/views/paciente/MiTurno.vue'
 import SacarTurno from '@/views/paciente/SacarTurno.vue'
+import { isoDiaAR, sumarDias } from '@/utils/formato'
 import { fetchFalso, respuesta } from './setup'
 
 vi.mock('vue-router', () => ({
@@ -50,7 +51,7 @@ it('ignora respuestas fuera de orden e invalida el horario al cambiar el centro 
   expect(vista.get('.slot').text()).toBe('11:00')
   expect(vista.get('button.boton--primario').attributes('disabled')).toBeUndefined()
 
-  await vista.get('input[type=date]').setValue('2026-12-10')
+  await vista.get('input[type=date]').setValue(sumarDias(isoDiaAR(new Date()), 2))
   expect(vista.find('.slot').exists()).toBe(false)
   expect(vista.get('button.boton--primario').attributes('disabled')).toBeDefined()
   vista.unmount()
