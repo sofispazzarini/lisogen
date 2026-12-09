@@ -232,7 +232,7 @@ async def registrar_autorizacion(
     SUPUESTO S1: con cobertura parcial el Estudio queda POR_PAGAR por la diferencia.
     La Obra Social se simula en la API: primero se la autoriza ahí y recién después cambia el Estudio.
     Si hay una demanda (reautorización), la API pide el porcentaje: es el del Presupuesto (S37), salvo que
-    la decisión judicial fije otro: en ese caso el Administrativo lo carga y se recalcula el saldo (S44)."""
+    la decisión judicial fije otro: en ese caso el Administrativo lo carga y se recalcula el saldo (S48)."""
     _exigir_pendiente(estudio)
     p = await presupuesto_de(session, estudio)
     assert p.obra_social_id is not None

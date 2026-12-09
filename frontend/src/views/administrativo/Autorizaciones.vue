@@ -12,8 +12,8 @@ const reautorizaciones = usarCarga(() => ok(api.GET('/administrativo/reautorizac
 const { enCurso, error, exito, ejecutar } = usarAccion()
 const motivos = ref<Record<number, string>>({})
 const rechazando = ref<number | null>(null)
-// Cobertura que fija la decisión judicial (S44), por Estudio; vacío = la del Presupuesto
-const porcentajes = ref<Record<number, string>>({})
+// Cobertura que fija la decisión judicial (S48), por Estudio; vacío = la del Presupuesto
+const porcentajes = ref<Record<number, string | number | null | undefined>>({})
 const reautorizacionDe = computed(() => new Map((reautorizaciones.datos.value ?? []).map((r) => [r.estudio_id, r])))
 
 async function refrescar(): Promise<void> {
@@ -22,7 +22,8 @@ async function refrescar(): Promise<void> {
 
 /** E17: la Obra Social autorizó (por teléfono). Autorizado equivale a pagado. */
 async function autorizar(id: number, codigo: string): Promise<void> {
-  const porcentaje = (porcentajes.value[id] ?? '').trim().replace(',', '.')
+  const bruto = porcentajes.value[id]
+  const porcentaje = bruto == null ? '' : String(bruto).trim().replace(',', '.')
   const r = await ejecutar(
     () =>
       ok(
@@ -33,7 +34,10 @@ async function autorizar(id: number, codigo: string): Promise<void> {
       ),
     porcentaje ? `Autorización del Estudio ${codigo} registrada con cobertura del ${porcentaje}%.` : `Autorización del Estudio ${codigo} registrada.`,
   )
-  if (r) await refrescar()
+  if (r) {
+    delete porcentajes.value[id]
+    await refrescar()
+  }
 }
 
 /** E18: el rechazo habilita al Paciente a pedir la reautorización con una decisión judicial (E10). */

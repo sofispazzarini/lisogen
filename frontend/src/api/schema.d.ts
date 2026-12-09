@@ -47,7 +47,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Registrar Autorización (E17) */
+        /**
+         * Registrar Autorización (E17)
+         * @description Con una decisión judicial pendiente, `porcentaje` fija la cobertura y se recalcula el saldo.
+         */
         post: operations["autorizar_administrativo_estudios__estudio_id__autorizacion_post"];
         delete?: never;
         options?: never;
@@ -706,6 +709,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integraciones/extraccion/turnos/{turno_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** El Centro de Extracción informa la Muestra tomada (Tomar Muestra) */
+        post: operations["centro_informa_extraccion_integraciones_extraccion_turnos__turno_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integraciones/fedex/lotes/{lote_id}/{token}": {
         parameters: {
             query?: never;
@@ -1050,26 +1070,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/medico/pacientes/{paciente_id}/familiograma": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cargar Familiograma (E3)
-         * @description Agrega familiares (si llegan) y genera de nuevo la imagen con el árbol completo.
-         */
-        post: operations["familiograma_medico_pacientes__paciente_id__familiograma_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/medico/pacientes/{paciente_id}/familiares/{familiar_id}": {
         parameters: {
             query?: never;
@@ -1085,6 +1085,26 @@ export interface paths {
          * @description Quita un familiar cargado por error y genera de nuevo el Familiograma (S47).
          */
         delete: operations["quitar_familiar_medico_pacientes__paciente_id__familiares__familiar_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medico/pacientes/{paciente_id}/familiograma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cargar Familiograma (E3)
+         * @description Agrega familiares (si llegan) y genera de nuevo la imagen con el árbol completo.
+         */
+        post: operations["familiograma_medico_pacientes__paciente_id__familiograma_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1701,6 +1721,23 @@ export interface components {
              */
             texto: string;
         };
+        /**
+         * CambioPacienteSalida
+         * @description Un cambio en la ficha o los familiares: quién, cuándo y qué. El alta se informa aparte.
+         */
+        CambioPacienteSalida: {
+            /** Accion */
+            accion: string;
+            /** Autor */
+            autor: string;
+            /** Detalle */
+            detalle: string | null;
+            /**
+             * Fecha
+             * Format: date-time
+             */
+            fecha: string;
+        };
         /** CambioPasswordEntrada */
         CambioPasswordEntrada: {
             /** Desafio Token */
@@ -1880,23 +1917,6 @@ export interface components {
             respuesta: string | null;
             /** Tipo */
             tipo?: string | null;
-        };
-        /**
-         * CambioPacienteSalida
-         * @description Un cambio en la ficha o los familiares: quién, cuándo y qué. El alta se informa aparte.
-         */
-        CambioPacienteSalida: {
-            /** Accion */
-            accion: string;
-            /** Autor */
-            autor: string;
-            /** Detalle */
-            detalle: string | null;
-            /**
-             * Fecha
-             * Format: date-time
-             */
-            fecha: string;
         };
         /**
          * ClasifVariante
@@ -2247,6 +2267,33 @@ export interface components {
             hallazgos: components["schemas"]["HallazgoApigen"][];
             /** No Evaluables */
             no_evaluables: components["schemas"]["GenNoEvaluable"][];
+        };
+        /** ExtraccionEntrada */
+        ExtraccionEntrada: {
+            /**
+             * Centro Id
+             * @description Si se manda, tiene que ser el Centro del Turno.
+             */
+            centro_id?: number | null;
+            /**
+             * Volumen Ml
+             * @example 5.00
+             */
+            volumen_ml: number | string;
+        };
+        /** ExtraccionSalida */
+        ExtraccionSalida: {
+            /**
+             * Creada
+             * @description False si el Turno ya tenía la Muestra (aviso repetido).
+             */
+            creada: boolean;
+            /** Estado Turno */
+            estado_turno: string;
+            /** Muestra Id */
+            muestra_id: number;
+            /** Nro Extraccion */
+            nro_extraccion: number;
         };
         /** FamiliarEntrada */
         FamiliarEntrada: {
@@ -2892,15 +2939,15 @@ export interface components {
         /** ReautorizacionSalida */
         ReautorizacionSalida: {
             /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
              * Cobertura Pct
              * @description Cobertura del Presupuesto antes de la decisión judicial
              */
             cobertura_pct: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Decision Judicial Url */
             decision_judicial_url: string | null;
             estado: components["schemas"]["EstadoReaut"];
@@ -5678,6 +5725,70 @@ export interface operations {
             };
         };
     };
+    centro_informa_extraccion_integraciones_extraccion_turnos__turno_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string;
+            };
+            path: {
+                turno_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraccionEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraccionSalida"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fedex_confirma_retiro_integraciones_fedex_lotes__lote_id___token__post: {
         parameters: {
             query?: never;
@@ -6900,8 +7011,35 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
