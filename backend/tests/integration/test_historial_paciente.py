@@ -1,4 +1,4 @@
-"""Ficha del Paciente: fecha y Médico de alta, e historial de cambios de la ficha y sus familiares (D7)."""
+"""Ficha del Paciente: fecha y Médico de alta, e historial de cambios de la ficha y sus familiares (D8)."""
 
 import httpx
 import pytest

@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.enums import EstadoEstudio, EstadoTurno
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.models import Estudio, Muestra, Turno
+from app.services.comun import ahora
+from app.services.muestras import registrar_cambio_estado
 from app.services.transiciones import transicionar
 
 HABILITANTES = (EstadoEstudio.PAGADO, EstadoEstudio.AUTORIZADO)
@@ -59,6 +61,8 @@ async def registrar_extraccion(session: AsyncSession, turno_id: int, volumen_ml:
     )
     session.add(muestra)
     await session.flush()
+    # Alta de la Muestra en su historial (estado anterior nulo; la hace el sistema, no una persona)
+    registrar_cambio_estado(session, muestra.id, None, muestra.estado, usuario_id=None, momento=ahora())
     await transicionar(
         session,
         estudio,

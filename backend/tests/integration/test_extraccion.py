@@ -6,10 +6,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.domain.enums import EstadoEstudio, EstadoTurno, RolUsuario
+from app.domain.enums import EstadoEstudio, EstadoMuestra, EstadoTurno, RolUsuario
 from app.integrations.registro import Adaptadores, Integraciones
 from app.jobs import tareas
 from app.models import Muestra, Paciente, Usuario
+from app.models.logistica import MuestraEstadoHistorial
 from tests import factories, flujos
 from tests.integration.test_jobs import _con_turno, _vencer
 
@@ -50,6 +51,15 @@ async def test_el_centro_informa_la_muestra_y_el_estudio_queda_listo_para_retira
     await session.refresh(estudio)
     assert turno.estado == EstadoTurno.REALIZADO
     assert estudio.estado == EstadoEstudio.LISTO_PARA_RETIRAR
+    # El alta de la Muestra queda en su historial: estado anterior nulo y sin usuario (lo hace el sistema).
+    filas = list(
+        await session.scalars(
+            select(MuestraEstadoHistorial).where(MuestraEstadoHistorial.muestra_id == r.json()["muestra_id"])
+        )
+    )
+    assert [(f.estado_anterior, f.estado_nuevo, f.usuario_id) for f in filas] == [
+        (None, EstadoMuestra.LISTO_PARA_RETIRAR, None)
+    ]
 
 
 async def test_aviso_repetido_no_crea_otra_muestra(
@@ -61,6 +71,10 @@ async def test_aviso_repetido_no_crea_otra_muestra(
     assert segunda.status_code == 200 and segunda.json()["creada"] is False
     assert segunda.json()["muestra_id"] == primera.json()["muestra_id"]
     assert await _muestras(session, estudio.id) == 1
+    historial = await session.scalar(
+        select(func.count()).where(MuestraEstadoHistorial.muestra_id == primera.json()["muestra_id"])
+    )
+    assert historial == 1  # el reenvío no agrega otro alta
 
 
 @pytest.mark.parametrize("clave", [None, "otra-clave"])

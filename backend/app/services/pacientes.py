@@ -63,7 +63,7 @@ def etiqueta_parentesco(parentesco: Parentesco) -> str:
 def registrar_cambio(
     session: AsyncSession, paciente: Paciente, usuario: Usuario, accion: str, detalle: str | None = None
 ) -> None:
-    """Deja en el historial de la ficha quién cambió algo del Paciente o de sus familiares (DECISIONES D7).
+    """Deja en el historial de la ficha quién cambió algo del Paciente o de sus familiares (DECISIONES D8).
     Todo cambio nuevo de la ficha tiene que pasar por acá."""
     session.add(
         HistorialPaciente(paciente_id=paciente.id, usuario_id=usuario.id, accion=accion, detalle=detalle)

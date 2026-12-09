@@ -1,4 +1,4 @@
-"""Historial de cambios del Paciente y redes de los dispositivos confiables (DECISIONES D7, T3).
+"""Historial de cambios del Paciente y redes de los dispositivos confiables (DECISIONES D8, T3).
 
 - `historial_paciente`: quién cambió qué en la ficha del Paciente y sus familiares, y cuándo. El alta no
   se guarda acá: sale de `paciente.created_at` y `paciente.medico_alta_id`.
