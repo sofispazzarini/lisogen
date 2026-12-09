@@ -180,6 +180,21 @@ async def familiograma(
     return Ok()
 
 
+@router.delete(
+    "/pacientes/{paciente_id}/familiares/{familiar_id}",
+    response_model=Ok,
+    summary="Quitar un familiar",
+    responses={404: {"model": Error}},
+)
+async def quitar_familiar(
+    paciente_id: int, familiar_id: int, medico: Medico, session: Sesion, ints: Ints
+) -> Ok:
+    """Quita un familiar cargado por error y genera de nuevo el Familiograma (S47)."""
+    paciente = await pacientes.paciente_del_medico(session, medico, paciente_id)
+    await pacientes.quitar_familiar(session, ints, medico, paciente, familiar_id)
+    return Ok()
+
+
 @router.put("/pacientes/{paciente_id}/familia", response_model=Ok, summary="Vincular a una familia")
 async def vincular_familia(
     paciente_id: int, datos: VincularFamiliaEntrada, medico: Medico, session: Sesion, request: Request

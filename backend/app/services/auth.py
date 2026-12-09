@@ -1,5 +1,6 @@
 """E1, E7, E15, E26, E29: registro de profesionales, ingreso, verificación de dispositivo y contraseña."""
 
+import ipaddress
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -106,7 +107,31 @@ def _siguiente_paso(usuario: Usuario) -> ResultadoIngreso:
     return _tokens(usuario)
 
 
+MAX_REDES_POR_DISPOSITIVO: Final = 10
+
+
+def red_de(ip: str | None) -> str | None:
+    """Red a la que pertenece una IP: /24 en IPv4 y /64 en IPv6, para que un cambio de IP dentro de la
+    misma red (DHCP) no pida el código. Sin IP válida no hay red que comparar."""
+    if not ip:
+        return None
+    try:
+        direccion = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    prefijo = 24 if direccion.version == 4 else 64
+    return str(ipaddress.ip_network(f"{direccion}/{prefijo}", strict=False))
+
+
+def _recordar_red(d: DispositivoConfiable, disp: Dispositivo) -> None:
+    red = red_de(disp.ip)
+    d.ultimo_uso, d.ultima_ip = ahora(), disp.ip
+    if red is not None and red not in d.redes:
+        d.redes = [*d.redes, red][-MAX_REDES_POR_DISPOSITIVO:]
+
+
 async def _dispositivo_confiable(session: AsyncSession, usuario: Usuario, disp: Dispositivo) -> bool:
+    """Un dispositivo es confiable si ya verificó el código y entra desde una red que ya usó (E7)."""
     if not get_settings().verificar_dispositivo:
         return True
     d = await session.scalar(
@@ -116,7 +141,10 @@ async def _dispositivo_confiable(session: AsyncSession, usuario: Usuario, disp: 
     )
     if d is None:
         return False
-    d.ultimo_uso, d.ultima_ip = ahora(), disp.ip
+    red = red_de(disp.ip)
+    if red is not None and d.redes and red not in d.redes:
+        return False  # mismo equipo, red que no usó antes: pide el código de nuevo
+    _recordar_red(d, disp)
     return True
 
 
@@ -156,7 +184,7 @@ async def ingresar(
             asunto="LisoGen: código de verificación",
             cuerpo=(
                 f"Tu código de verificación es {codigo}. Vence en {get_settings().jwt_desafio_min} minutos.\n"
-                "Lo pedimos porque ingresaste desde un equipo que no usaste antes. "
+                "Lo pedimos porque ingresaste desde un equipo o una red que no usaste antes. "
                 "Si no fuiste vos, cambiá tu contraseña."
             ),
         )
@@ -210,7 +238,14 @@ async def verificar_codigo(
         )
     )
     if existente is None:
-        session.add(DispositivoConfiable(usuario_id=usuario.id, huella=disp.huella, ultima_ip=disp.ip))
+        red = red_de(disp.ip)
+        session.add(
+            DispositivoConfiable(
+                usuario_id=usuario.id, huella=disp.huella, ultima_ip=disp.ip, redes=[red] if red else []
+            )
+        )
+    else:
+        _recordar_red(existente, disp)
     return _siguiente_paso(usuario)
 
 

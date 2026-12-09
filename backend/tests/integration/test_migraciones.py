@@ -1,7 +1,8 @@
 """La migración inicial reproduce schema.sql 1:1; la 0002 aplica sólo el cambio documentado (D1), la
 0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
 (D2), la 0005 el id del retiro de FedEx (D3), la 0006 el número de familia y la mala calidad (D4), la 0007
-une las ramas de Mercado Pago y development, y la 0008 agrega el acceso a la historia clínica (D5).
+une las ramas de Mercado Pago y development, la 0008 agrega el acceso a la historia clínica (D5), la 0009
+el servicio CDSS (D6) y la 0010 el historial del Paciente y las redes de los dispositivos (D7).
 Cada prueba de migración usa una base propia. Las revisiones de cada rama se prueban por separado
 de la revisión que las une."""
 
@@ -213,8 +214,8 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     from app.models import Base
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
-    # Tablas que crean migraciones posteriores a schema.sql (intento_mercadopago, acceso_historia).
-    de_migraciones = {"intento_mercadopago", "acceso_historia"}
+    # Tablas que crean migraciones posteriores a schema.sql.
+    de_migraciones = {"intento_mercadopago", "acceso_historia", "historial_paciente"}
     assert set(Base.metadata.tables) == esperadas | de_migraciones
 
 
@@ -293,7 +294,7 @@ def test_migracion_0008_acceso_historia_ida_y_vuelta(mig: str) -> None:
 
 def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
     cfg = alembic_config(mig)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0009_cdss_servicio_externo"
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
 
@@ -305,5 +306,35 @@ def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
 
     command.downgrade(cfg, "0008_acceso_historia")
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is False
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
+
+
+def test_migracion_0010_historial_y_redes_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0009_cdss_servicio_externo")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # un dispositivo previo a la migración
+        c.execute(
+            "INSERT INTO usuario (email, password_hash, rol, nombre, apellido, telefono) "
+            "VALUES ('u@test.com.ar', 'x', 'ADMINISTRATIVO', 'U', 'T', '111111')"
+        )
+        c.execute(
+            "INSERT INTO dispositivo_confiable (usuario_id, huella, ultima_ip) "
+            "SELECT id, 'h1', '192.168.1.77' FROM usuario"
+        )
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0010_historial_paciente_y_redes"
+    assert _scalar(mig, "SELECT redes FROM dispositivo_confiable") == ["192.168.1.0/24"]
+    assert _scalar(mig, "SELECT to_regclass('public.historial_paciente')::text") == "historial_paciente"
+
+    command.downgrade(cfg, "0009_cdss_servicio_externo")
+    assert _scalar(mig, "SELECT to_regclass('public.historial_paciente')::text") is None
+    assert (
+        _scalar(
+            mig,
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name='dispositivo_confiable' AND column_name='redes'",
+        )
+        == 0
+    )
+    command.upgrade(cfg, "head")

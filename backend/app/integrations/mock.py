@@ -221,6 +221,9 @@ class CuponesMock:
     async def canjear(self, *, paciente_id: int, codigo: str) -> None:
         return None
 
+    async def fue_canjeado(self, *, codigo: str) -> bool:
+        return False
+
 
 class FedexMock:
     async def programar_retiro(self, *, fecha_hora: datetime, lugar: str) -> RetiroFedex:

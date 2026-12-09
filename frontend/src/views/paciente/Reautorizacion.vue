@@ -45,7 +45,7 @@ async function enviar(): Promise<void> {
       <form v-else class="tarjeta formulario" @submit.prevent="enviar">
         <Alerta tipo="error">Motivo del rechazo: {{ estudio.datos.value?.rechazo_motivo ?? 'sin detalle' }}</Alerta>
         <label class="campo">
-          <span>Decisión judicial (PDF, hasta 10 MB)</span>
+          <span>Decisión judicial (PDF, hasta 5 MB)</span>
           <input type="file" accept="application/pdf" required @change="archivo = ($event.target as HTMLInputElement).files?.[0] ?? null" />
         </label>
         <Alerta v-if="error" tipo="error">{{ error }}</Alerta>

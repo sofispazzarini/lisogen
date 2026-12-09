@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api, ok } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
 import Estado from '@/components/Estado.vue'
@@ -12,6 +12,9 @@ const reautorizaciones = usarCarga(() => ok(api.GET('/administrativo/reautorizac
 const { enCurso, error, exito, ejecutar } = usarAccion()
 const motivos = ref<Record<number, string>>({})
 const rechazando = ref<number | null>(null)
+// Cobertura que fija la decisión judicial (S44), por Estudio; vacío = la del Presupuesto
+const porcentajes = ref<Record<number, string>>({})
+const reautorizacionDe = computed(() => new Map((reautorizaciones.datos.value ?? []).map((r) => [r.estudio_id, r])))
 
 async function refrescar(): Promise<void> {
   await Promise.all([pendientes.recargar(), reautorizaciones.recargar()])
@@ -19,9 +22,16 @@ async function refrescar(): Promise<void> {
 
 /** E17: la Obra Social autorizó (por teléfono). Autorizado equivale a pagado. */
 async function autorizar(id: number, codigo: string): Promise<void> {
+  const porcentaje = (porcentajes.value[id] ?? '').trim().replace(',', '.')
   const r = await ejecutar(
-    () => ok(api.POST('/administrativo/estudios/{estudio_id}/autorizacion', { params: { path: { estudio_id: id } } })),
-    `Autorización del Estudio ${codigo} registrada.`,
+    () =>
+      ok(
+        api.POST('/administrativo/estudios/{estudio_id}/autorizacion', {
+          params: { path: { estudio_id: id } },
+          body: porcentaje ? { porcentaje } : undefined,
+        }),
+      ),
+    porcentaje ? `Autorización del Estudio ${codigo} registrada con cobertura del ${porcentaje}%.` : `Autorización del Estudio ${codigo} registrada.`,
   )
   if (r) await refrescar()
 }
@@ -76,6 +86,18 @@ async function rechazar(id: number, codigo: string): Promise<void> {
               <button class="boton boton--chico" type="button" @click="rechazando = null">Cancelar</button>
             </div>
             <div v-else class="fila">
+              <label v-if="reautorizacionDe.get(estudio.id)" class="fila">
+                <span class="suave">Cobertura de la decisión judicial (%)</span>
+                <input
+                  v-model="porcentajes[estudio.id]"
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.01"
+                  :placeholder="`${Number(reautorizacionDe.get(estudio.id)?.cobertura_pct)} (la del Presupuesto)`"
+                  aria-label="Cobertura que fija la decisión judicial, en porcentaje"
+                />
+              </label>
               <button class="boton boton--chico boton--primario" type="button" :disabled="enCurso" @click="autorizar(estudio.id, estudio.codigo)">Autorizar</button>
               <button class="boton boton--chico boton--peligro" type="button" @click="rechazando = estudio.id">Rechazar</button>
             </div>

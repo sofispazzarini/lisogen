@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import security
 from app.db import al_confirmar
-from app.domain.enums import RolUsuario, TipoArchivo
+from app.domain.enums import Parentesco, RolUsuario, TipoArchivo
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado, SinPermiso
 from app.domain.estados import etiqueta
 from app.domain.reglas import es_menor_de_edad, validar_diagnostico
@@ -22,10 +22,12 @@ from app.models import (
     Estudio,
     EstudioPatologia,
     Familiar,
+    HistorialPaciente,
     ObraSocial,
     Paciente,
     PacienteSintoma,
     Patologia,
+    ProfesionalMedico,
     Resultado,
     SnomedConcepto,
     Usuario,
@@ -33,11 +35,13 @@ from app.models import (
 from app.schemas.comun import Concepto
 from app.schemas.roles import (
     AdvertenciaSalida,
+    CambioPacienteSalida,
     DiagnosticoSalida,
     EstudioFamilia,
     FamiliarEntrada,
     FamiliarSalida,
     HistorialFamilia,
+    MedicoAltaSalida,
     MiembroFamilia,
     PacienteAlta,
     PacienteFicha,
@@ -47,6 +51,23 @@ from app.services import consultas
 from app.services.comun import ahora, auditar, guardar_archivo, url_archivo
 
 logger = logging.getLogger(__name__)
+
+
+_PARENTESCO_CON_TILDE: Final = {"TIO": "Tío", "TIA": "Tía"}
+
+
+def etiqueta_parentesco(parentesco: Parentesco) -> str:
+    return _PARENTESCO_CON_TILDE.get(parentesco.value, parentesco.value.capitalize())
+
+
+def registrar_cambio(
+    session: AsyncSession, paciente: Paciente, usuario: Usuario, accion: str, detalle: str | None = None
+) -> None:
+    """Deja en el historial de la ficha quién cambió algo del Paciente o de sus familiares (DECISIONES D7).
+    Todo cambio nuevo de la ficha tiene que pasar por acá."""
+    session.add(
+        HistorialPaciente(paciente_id=paciente.id, usuario_id=usuario.id, accion=accion, detalle=detalle)
+    )
 
 
 async def paciente_del_medico(session: AsyncSession, medico: Usuario, paciente_id: int) -> Paciente:
@@ -156,7 +177,9 @@ async def dar_de_alta_paciente(
         for d in {d.patologia_id: d for d in datos.diagnosticos}.values()
     )
     if datos.familiares:  # el Familiograma es opcional (C1): si la API falla, el alta sigue igual
-        await cargar_familiograma(session, ints, medico, paciente, datos.familiares, bloqueante=False)
+        await cargar_familiograma(
+            session, ints, medico, paciente, datos.familiares, bloqueante=False, registrar=False
+        )
 
     destinatario = datos.email
     saludo = "Hola. Te damos de alta en LisoGen en nombre de tu hijo o hija." if menor else "Hola."
@@ -184,12 +207,15 @@ async def cargar_familiograma(
     familiares: list[FamiliarEntrada],
     *,
     bloqueante: bool = True,
+    registrar: bool = True,
 ) -> None:
     """E3: registra a los familiares (puede no haber nuevos: entonces regenera la imagen), envía el árbol
     completo a la API de familiograma y asocia el SVG y sus advertencias al Paciente.
 
     `bloqueante=False` (alta del Paciente): si la API no genera la imagen, los familiares se guardan igual
-    y queda la advertencia FAMILIOGRAMA_PENDIENTE para regenerarlo desde la ficha."""
+    y queda la advertencia FAMILIOGRAMA_PENDIENTE para regenerarlo desde la ficha.
+
+    `registrar=False` (alta del Paciente): el alta ya es el registro de esos familiares."""
     ids = {f.patologia_diagnosticada_id for f in familiares if f.patologia_diagnosticada_id}
     if ids:
         existentes = set(await session.scalars(select(Patologia.id).where(Patologia.id.in_(ids))))
@@ -207,6 +233,12 @@ async def cargar_familiograma(
         )
         for f in familiares
     )
+    if registrar:
+        if familiares:
+            quienes = ", ".join(f"{etiqueta_parentesco(f.parentesco)} {f.nombre}" for f in familiares)
+            registrar_cambio(session, paciente, medico, "FAMILIARES_AGREGADOS", quienes)
+        else:
+            registrar_cambio(session, paciente, medico, "FAMILIOGRAMA_REGENERADO")
     await session.flush()
     todos = (
         await session.execute(
@@ -250,6 +282,33 @@ async def cargar_familiograma(
     )
     paciente.familiograma_archivo_id = archivo.id
     paciente.familiograma_advertencias = [asdict(a) for a in advertencias]
+
+
+async def quitar_familiar(
+    session: AsyncSession, ints: Integraciones, medico: Usuario, paciente: Paciente, familiar_id: int
+) -> None:
+    """S47: el Médico quita un familiar cargado por error. Queda en el historial de la ficha y el
+    Familiograma se genera de nuevo sin él; si ya no quedan familiares, se retira el Familiograma."""
+    familiar = await session.scalar(
+        select(Familiar).where(Familiar.id == familiar_id, Familiar.paciente_id == paciente.id)
+    )
+    if familiar is None:
+        raise NoEncontrado("Familiar")
+    registrar_cambio(
+        session,
+        paciente,
+        medico,
+        "FAMILIAR_ELIMINADO",
+        f"{etiqueta_parentesco(familiar.parentesco)} {familiar.nombre}",
+    )
+    await session.delete(familiar)
+    await session.flush()
+    quedan = await session.scalar(select(func.count()).where(Familiar.paciente_id == paciente.id))
+    if quedan:
+        await cargar_familiograma(session, ints, medico, paciente, [], bloqueante=False, registrar=False)
+    else:
+        paciente.familiograma_archivo_id = None
+        paciente.familiograma_advertencias = []
 
 
 # Errores de la API que señalan a un familiar al que le falta su persona de referencia (por ejemplo, un tío
@@ -368,8 +427,10 @@ async def vincular_familia(
     if codigo == paciente.familia_codigo:
         return
     await _familia_existente(session, codigo)
+    anterior = paciente.familia_codigo
     paciente.familia_codigo = codigo
     auditar(session, medico.id, "VINCULAR_FAMILIA", "paciente", paciente.id, ip)
+    registrar_cambio(session, paciente, medico, "FAMILIA_VINCULADA", f"De {anterior} a {codigo}")
 
 
 def _a_cargo(medico: Usuario) -> ColumnElement[bool]:
@@ -437,6 +498,7 @@ async def historial_familia(
     ):
         declarados.setdefault(f.paciente_id, []).append(
             FamiliarSalida(
+                id=f.id,
                 parentesco=f.parentesco,
                 nombre=f.nombre,
                 apellido=f.apellido,
@@ -517,6 +579,19 @@ async def ficha(
         if paciente.obra_social_id
         else None
     )
+    medico_alta = (
+        await session.execute(
+            select(Usuario, ProfesionalMedico.matricula)
+            .join(ProfesionalMedico, ProfesionalMedico.usuario_id == Usuario.id)
+            .where(Usuario.id == paciente.medico_alta_id)
+        )
+    ).one()
+    cambios = await session.execute(
+        select(HistorialPaciente, Usuario)
+        .outerjoin(Usuario, Usuario.id == HistorialPaciente.usuario_id)
+        .where(HistorialPaciente.paciente_id == paciente.id)
+        .order_by(HistorialPaciente.created_at.desc(), HistorialPaciente.id.desc())
+    )
     return PacienteFicha(
         id=paciente.id,
         familia_codigo=paciente.familia_codigo,
@@ -527,6 +602,8 @@ async def ficha(
         telefono=paciente.telefono,
         email_contacto=paciente.email_contacto,
         es_menor_al_alta=paciente.es_menor_al_alta,
+        fecha_alta=paciente.created_at,
+        medico_alta=MedicoAltaSalida(nombre=medico_alta[0].nombre_completo, matricula=medico_alta[1]),
         obra_social=os_nombre,
         nro_afiliado=paciente.nro_afiliado,
         resumen_historia_clinica=paciente.resumen_historia_clinica,
@@ -537,6 +614,7 @@ async def ficha(
         ],
         familiares=[
             FamiliarSalida(
+                id=f.id,
                 parentesco=f.parentesco,
                 nombre=f.nombre,
                 apellido=f.apellido,
@@ -553,6 +631,15 @@ async def ficha(
         if paciente.familiograma_archivo_id
         else None,
         familiograma_advertencias=[AdvertenciaSalida(**a) for a in paciente.familiograma_advertencias or []],
+        historial=[
+            CambioPacienteSalida(
+                fecha=c.created_at,
+                autor=u.nombre_completo if u else "Usuario eliminado",
+                accion=c.accion,
+                detalle=c.detalle,
+            )
+            for c, u in cambios
+        ],
         estudios=await consultas.resumenes(
             session, Estudio.paciente_id == paciente.id, orden=[Estudio.created_at.desc(), Estudio.id.desc()]
         ),
