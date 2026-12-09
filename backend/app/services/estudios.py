@@ -12,6 +12,7 @@ from app.domain.enums import (
 )
 from app.domain.errores import Conflicto, ErrorNegocio, NoEncontrado
 from app.domain.reglas import es_urgente
+from app.integrations.apigen_api import ApigenNoDisponible
 from app.integrations.registro import Integraciones
 from app.models import (
     DatosCrudos,
@@ -90,11 +91,30 @@ async def _guardar_genes_de_patologias(session: AsyncSession, pares: set[tuple[i
 
 async def genes_de_patologia(session: AsyncSession, ints: Integraciones, patologia: Patologia) -> list[Gen]:
     """E4 ep. 2: consulta la API de bioinformática y cachea el resultado en patologia_gen."""
-    simbolos = await ints.bioinformatica.genes_por_patologia(patologia=patologia.nombre)
+    simbolos = await _consultar_genes(ints, patologia)
     ordenados = list(dict.fromkeys(s.upper() for s in simbolos))
     genes = await _guardar_genes(session, set(ordenados))
     await _guardar_genes_de_patologias(session, {(patologia.id, gen.id) for gen in genes.values()})
     return [genes[s] for s in ordenados]
+
+
+async def _consultar_genes(ints: Integraciones, patologia: Patologia) -> list[str]:
+    etiqueta = f"{patologia.nombre} ({patologia.apigen_codigo})"
+    if patologia.apigen_codigo is None:
+        raise ErrorNegocio(
+            "PATOLOGIA_SIN_VINCULO_APIGEN", f"{patologia.nombre} no tiene un código vinculado a Apigen."
+        )
+    try:
+        genes = await ints.bioinformatica.genes_por_patologia(
+            codigo=patologia.apigen_codigo, grupo_id=patologia.apigen_grupo_id
+        )
+    except ApigenNoDisponible as exc:
+        raise ErrorNegocio(
+            exc.code, f"No se pudieron consultar los genes de {etiqueta} en Apigen.", 502
+        ) from exc
+    if not genes:
+        raise ErrorNegocio("PATOLOGIA_SIN_GENES_APIGEN", f"Apigen no devolvió genes para {etiqueta}.")
+    return genes
 
 
 async def _armar_genes(
@@ -109,7 +129,9 @@ async def _armar_genes(
     """Registra los genes del Estudio y devuelve cuántos cuentan para el Presupuesto."""
     excluir = excluir or set()
     por_patologia = {
-        p.id: await ints.bioinformatica.genes_por_patologia(patologia=p.nombre) for p in patologias
+        p.id: await _consultar_genes(ints, p)
+        for p in patologias
+        if p.apigen_codigo is not None or not manuales
     }
     secundarios = await ints.bioinformatica.genes_hallazgos_secundarios() if hallazgos else []
     simbolos = {s.upper() for lista in por_patologia.values() for s in lista}
@@ -204,7 +226,7 @@ async def notificar_bioinformaticos(session: AsyncSession, estudio: Estudio) -> 
     )
     prefijo = "URGENTE · " if estudio.urgente else ""
     for uid in ids:
-        notificar(
+        await notificar(
             session,
             uid,
             f"{prefijo}Estudio {estudio.codigo} listo para análisis",
@@ -270,6 +292,55 @@ async def solicitar_reanalisis(
         EstadoEstudio.EN_ANALISIS_BIOINFORMATICA,
         None,
         f"Reanálisis del exoma {exoma.codigo}",
+    )
+    await notificar_bioinformaticos(session, estudio)
+    return estudio
+
+
+async def crear_reevaluacion_vus(
+    session: AsyncSession,
+    *,
+    estudio_origen: Estudio,
+    exoma: Estudio,
+    patologias_y_genes: list[tuple[int, list[str]]],
+) -> Estudio:
+    """Reevaluación anual por VUS (punto 11): reutiliza datos crudos y selección histórica de genes
+    evaluados para las patologías elegibles, sin aplicar el filtro de genes nuevos de E6 ni sumar genes
+    nuevos del catálogo."""
+    simbolos = {s.upper() for _, lista in patologias_y_genes for s in lista}
+    if not simbolos:
+        raise ErrorNegocio("ESTUDIO_SIN_GENES", "La reevaluación no tiene genes históricos para analizar.")
+    genes = await _guardar_genes(session, simbolos)
+    estudio = await _nuevo_estudio(
+        session,
+        paciente_id=exoma.paciente_id,
+        medico_tratante_id=estudio_origen.medico_tratante_id,
+        tipo=TipoEstudio.REANALISIS,
+        estudio_origen_id=exoma.id,
+        evalua_hallazgos_secundarios=False,
+        urgente=False,
+    )
+    patologia_ids = list(dict.fromkeys(pid for pid, _ in patologias_y_genes))
+    session.add_all(EstudioPatologia(estudio_id=estudio.id, patologia_id=pid) for pid in patologia_ids)
+    vistos: dict[int, EstudioGen] = {}
+    for patologia_id, lista in patologias_y_genes:
+        for simbolo in lista:
+            gen = genes[simbolo.upper()]
+            if gen.id not in vistos:
+                vistos[gen.id] = EstudioGen(
+                    estudio_id=estudio.id,
+                    gen_id=gen.id,
+                    origen=OrigenGen.API_PATOLOGIA,
+                    patologia_id=patologia_id,
+                )
+    session.add_all(vistos.values())
+    await registrar_alta(session, estudio, None)
+    await transicionar(
+        session,
+        estudio,
+        EstadoEstudio.EN_ANALISIS_BIOINFORMATICA,
+        None,
+        f"Reevaluación anual por VUS del estudio {estudio_origen.codigo}",
     )
     await notificar_bioinformaticos(session, estudio)
     return estudio

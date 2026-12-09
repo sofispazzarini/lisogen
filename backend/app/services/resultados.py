@@ -8,7 +8,7 @@ from app.domain.enums import EstadoEstudio
 from app.domain.errores import NoEncontrado
 from app.integrations.registro import Integraciones
 from app.models import Estudio, Gen, Resultado, ResultadoVariante, Usuario, Variante
-from app.schemas.comun import ResultadoSalida, VarianteResultado
+from app.schemas.comun import ResultadoDetallado, ResultadoSalida, VarianteResultado
 from app.services.comun import auditar, url_archivo
 
 
@@ -19,6 +19,17 @@ async def resultado(
     if estudio.estado != EstadoEstudio.FINALIZADO or r is None:
         raise NoEncontrado("Resultado")
     auditar(session, usuario.id, "VER_RESULTADO", "resultado", r.id, ip)
+    if r.detalle is not None:
+        detalle = ResultadoDetallado.model_validate(r.detalle)
+        return ResultadoSalida(
+            tipo=r.tipo,
+            formato=detalle.formato,
+            patologias=detalle.patologias,
+            secundarios=detalle.secundarios,
+            variantes=detalle.variantes,
+            confirmado_at=r.confirmado_at,
+            pdf_url=await url_archivo(session, ints, r.pdf_id),
+        )
     filas = await session.execute(
         select(Gen.simbolo, Variante.nomenclatura, ResultadoVariante)
         .join(Variante, Variante.id == ResultadoVariante.variante_id)

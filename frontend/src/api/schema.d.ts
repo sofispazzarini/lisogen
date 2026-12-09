@@ -1915,6 +1915,23 @@ export interface components {
          * @enum {string}
          */
         ConceptoMov: "PAGO_PACIENTE" | "PAGO_OBRA_SOCIAL" | "PERDIDA_POR_INASISTENCIAS";
+        /** ConflictoResultadoSalida */
+        ConflictoResultadoSalida: {
+            /**
+             * Code
+             * @example TRANSICION_INVALIDA
+             */
+            code: string;
+            /** Diferencias */
+            diferencias?: components["schemas"]["DiscrepanciaClasificacion"][];
+            /** Huella */
+            huella?: string | null;
+            /**
+             * Message
+             * @example El Estudio no puede pasar de Creado a Pagado.
+             */
+            message: string;
+        };
         /** CotizacionMercadoPago */
         CotizacionMercadoPago: {
             /** Ars Por Usd */
@@ -1976,6 +1993,19 @@ export interface components {
             /** Patologia Id */
             patologia_id: number;
             tipo_sospecha: components["schemas"]["TipoSospecha"];
+        };
+        /** DiscrepanciaClasificacion */
+        DiscrepanciaClasificacion: {
+            clasificacion: components["schemas"]["ClasifVariante"];
+            /**
+             * Clasificacion Apigen
+             * @enum {string}
+             */
+            clasificacion_apigen: "patogenica" | "probablemente_patogenica" | "vus" | "benigna";
+            /** Gen */
+            gen: string;
+            /** Nomenclatura */
+            nomenclatura: string;
         };
         /** Error */
         Error: {
@@ -2083,6 +2113,8 @@ export interface components {
             paciente: components["schemas"]["PersonaResumen"];
             /** Patologias */
             patologias: string[];
+            /** Patologias Estudio */
+            patologias_estudio?: components["schemas"]["Opcion"][];
             tipo: components["schemas"]["TipoEstudio"];
             /** Tomado Por Mi */
             tomado_por_mi: boolean;
@@ -2146,6 +2178,10 @@ export interface components {
             estado: components["schemas"]["EstadoEstudio"];
             /** Estado Etiqueta */
             estado_etiqueta: string;
+            /** Evaluaciones */
+            evaluaciones?: components["schemas"]["EvaluacionPatologia"][];
+            /** Formato Resultado */
+            formato_resultado?: ("HISTORICO" | "LOCAL" | "POR_PATOLOGIA") | null;
             /** Patologias */
             patologias: string[];
             resultado: components["schemas"]["TipoResultado"] | null;
@@ -2174,6 +2210,43 @@ export interface components {
             urgente: boolean;
             /** Version */
             version: number;
+        };
+        /** EvaluacionPatologia */
+        EvaluacionPatologia: {
+            /** Codigo */
+            codigo: string | null;
+            /** Genes Evaluados */
+            genes_evaluados?: string[];
+            /** Grupo Id */
+            grupo_id: string | null;
+            /** Motivo */
+            motivo?: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Patologia Id */
+            patologia_id?: number | null;
+            /**
+             * Resultado
+             * @enum {string}
+             */
+            resultado: "POSITIVO" | "PORTADOR" | "NEGATIVO" | "NO_EVALUABLE";
+            /**
+             * Sin Resolver Por Vus
+             * @default false
+             */
+            sin_resolver_por_vus: boolean;
+        };
+        /** EvaluacionSecundaria */
+        EvaluacionSecundaria: {
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "COMPLETA" | "PARCIAL" | "NO_CONCLUYENTE";
+            /** Hallazgos */
+            hallazgos: components["schemas"]["HallazgoApigen"][];
+            /** No Evaluables */
+            no_evaluables: components["schemas"]["GenNoEvaluable"][];
         };
         /** FamiliarEntrada */
         FamiliarEntrada: {
@@ -2221,6 +2294,13 @@ export interface components {
             /** Simbolo */
             simbolo: string;
         };
+        /** GenNoEvaluable */
+        GenNoEvaluable: {
+            /** Gen */
+            gen: string;
+            /** Motivo */
+            motivo: string;
+        };
         /** GenerarCuponesEntrada */
         GenerarCuponesEntrada: {
             /** Cantidad */
@@ -2238,11 +2318,31 @@ export interface components {
             patologia: string;
             /** Patologia Id */
             patologia_id: number;
+            /** Vinculada Apigen */
+            vinculada_apigen: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HallazgoApigen */
+        HallazgoApigen: {
+            /**
+             * Clasificacion
+             * @enum {string}
+             */
+            clasificacion: "patogenica" | "probablemente_patogenica" | "vus" | "benigna";
+            /** Condicion */
+            condicion: string;
+            /** Copias */
+            copias: number;
+            /** Gen */
+            gen: string;
+            /** Herencia */
+            herencia: string;
+            /** Hgvs C */
+            hgvs_c: string;
         };
         /** HistoriaCompartida */
         HistoriaCompartida: {
@@ -2672,6 +2772,29 @@ export interface components {
          * @enum {string}
          */
         Parentesco: "PADRE" | "MADRE" | "HERMANO" | "HERMANA" | "HIJO" | "HIJA" | "ABUELO" | "ABUELA" | "TIO" | "TIA" | "PRIMO" | "PRIMA" | "OTRO";
+        /** PatologiaApigenAlta */
+        PatologiaApigenAlta: {
+            /** Apigen Codigo */
+            apigen_codigo: string;
+            /**
+             * Es Pompe
+             * @default false
+             */
+            es_pompe: boolean;
+            /** Genes */
+            genes: string[];
+            /**
+             * Herencia
+             * @enum {string}
+             */
+            herencia: "autosomica_recesiva" | "ligada_al_x";
+            /** Nombre */
+            nombre: string;
+            /** Secundarios Ids */
+            secundarios_ids: number[];
+            /** Sintoma Cardinal Id */
+            sintoma_cardinal_id: number;
+        };
         /** PatologiaEntrada */
         PatologiaEntrada: {
             /**
@@ -2849,6 +2972,14 @@ export interface components {
         };
         /** ResultadoEntrada */
         ResultadoEntrada: {
+            /** Aceptar Discrepancias */
+            aceptar_discrepancias?: string | null;
+            /** Fases */
+            fases?: {
+                [key: string]: "CIS" | "TRANS";
+            };
+            /** Patologias Sin Resolver Por Vus */
+            patologias_sin_resolver_por_vus?: number[];
             /** Variantes */
             variantes?: components["schemas"]["VarianteEntrada"][];
         };
@@ -2859,9 +2990,18 @@ export interface components {
              * Format: date-time
              */
             confirmado_at: string;
+            /**
+             * Formato
+             * @default HISTORICO
+             * @enum {string}
+             */
+            formato: "HISTORICO" | "LOCAL" | "POR_PATOLOGIA";
+            /** Patologias */
+            patologias?: components["schemas"]["EvaluacionPatologia"][];
             /** Pdf Url */
             pdf_url: string | null;
-            tipo: components["schemas"]["TipoResultado"];
+            secundarios?: components["schemas"]["EvaluacionSecundaria"] | null;
+            tipo: components["schemas"]["TipoResultado"] | null;
             /** Variantes */
             variantes: components["schemas"]["VarianteResultado"][];
         };
@@ -2984,6 +3124,8 @@ export interface components {
         };
         /** VarianteCatalogo */
         VarianteCatalogo: {
+            /** Clasificacion Apigen */
+            clasificacion_apigen?: ("patogenica" | "probablemente_patogenica" | "vus" | "benigna") | null;
             /** Id Externo */
             id_externo: string | null;
             /** Nomenclatura */
@@ -2992,6 +3134,8 @@ export interface components {
         /** VarianteEntrada */
         VarianteEntrada: {
             clasificacion: components["schemas"]["ClasifVariante"];
+            /** Copias */
+            copias?: (1 | 2) | null;
             /** Gen */
             gen: string;
             /** Nomenclatura */
@@ -3000,6 +3144,12 @@ export interface components {
         /** VarianteResultado */
         VarianteResultado: {
             clasificacion: components["schemas"]["ClasifVariante"];
+            /** Clasificacion Apigen */
+            clasificacion_apigen?: ("patogenica" | "probablemente_patogenica" | "vus" | "benigna") | null;
+            /** Copias */
+            copias?: (1 | 2) | null;
+            /** Fase */
+            fase?: ("CIS" | "TRANS") | null;
             /** Gen */
             gen: string;
             /** Hallazgo Secundario */
@@ -4646,7 +4796,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ConflictoResultadoSalida"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -5339,7 +5489,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PatologiaEntrada"];
+                "application/json": components["schemas"]["PatologiaApigenAlta"];
             };
         };
         responses: {
@@ -5381,6 +5531,24 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

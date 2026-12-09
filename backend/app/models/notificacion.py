@@ -1,26 +1,31 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Integer, SmallInteger, func
+from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, func
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.enums import CanalNotif, ServicioExterno
+from app.domain.enums import CanalNotif, EstadoMail, ServicioExterno
 from app.models.base import Base, pg_enum
 
 
 class Notificacion(Base):
-    """Aviso al usuario. Canal APP = bandeja de Avisos; canal MAIL = bandeja de salida (enviada_at)."""
+    """Aviso interno (APP) o correo con estado de despacho (MAIL)."""
 
     __tablename__ = "notificacion"
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
     estudio_id: Mapped[int | None] = mapped_column(ForeignKey("estudio.id"))
+    turno_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("turno.id"), index=True)
     canal: Mapped[CanalNotif] = mapped_column(pg_enum(CanalNotif, "canal_notif"))
     asunto: Mapped[str]
     cuerpo: Mapped[str]
     leida_at: Mapped[datetime | None]
     enviada_at: Mapped[datetime | None]
+    mail_estado: Mapped[EstadoMail | None] = mapped_column(pg_enum(EstadoMail, "estado_mail"))
+    mail_destinatario: Mapped[str | None]
+    mail_aviso_id: Mapped[str | None]
+    mail_consultar_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

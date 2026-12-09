@@ -8,10 +8,11 @@ from typing import Literal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import CanalNotif, TipoArchivo
+from app.db import al_revertir
+from app.domain.enums import CanalNotif, EstadoMail, TipoArchivo
 from app.domain.errores import NoEncontrado
 from app.integrations.registro import Integraciones
-from app.models import Archivo, AuditoriaAcceso, Base, Feriado, Notificacion
+from app.models import Archivo, AuditoriaAcceso, Base, Feriado, Notificacion, Usuario
 
 
 def ahora() -> datetime:
@@ -48,8 +49,11 @@ async def guardar_archivo(
     mime: str,
     contenido: bytes,
     subido_por: int | None,
+    limpiar_al_revertir: bool = False,
 ) -> Archivo:
     clave = f"{tipo.value.lower()}/{uuid.uuid4()}"
+    if limpiar_al_revertir:
+        al_revertir(session, lambda: ints.storage.eliminar(clave=clave))
     await ints.storage.guardar(clave=clave, contenido=contenido, mime=mime)
     archivo = Archivo(
         tipo=tipo,
@@ -81,13 +85,28 @@ def auditar(
     )
 
 
-def notificar(
-    session: AsyncSession, usuario_id: int, asunto: str, cuerpo: str, estudio_id: int | None = None
+async def notificar(
+    session: AsyncSession,
+    usuario_id: int,
+    asunto: str,
+    cuerpo: str,
+    estudio_id: int | None = None,
+    *,
+    turno_id: int | None = None,
 ) -> None:
-    """Aviso en la bandeja (APP) + mail en la bandeja de salida (lo despacha el job de mails)."""
+    """Crea los avisos y fija el destinatario del correo antes de cualquier intento de envío."""
+    email = await session.scalar(select(Usuario.email).where(Usuario.id == usuario_id))
+    assert email is not None
     for canal in (CanalNotif.APP, CanalNotif.MAIL):
         session.add(
             Notificacion(
-                usuario_id=usuario_id, estudio_id=estudio_id, canal=canal, asunto=asunto, cuerpo=cuerpo
+                usuario_id=usuario_id,
+                estudio_id=estudio_id,
+                turno_id=turno_id,
+                canal=canal,
+                mail_estado=EstadoMail.PENDIENTE if canal == CanalNotif.MAIL else None,
+                mail_destinatario=email if canal == CanalNotif.MAIL else None,
+                asunto=asunto,
+                cuerpo=cuerpo,
             )
         )

@@ -18,6 +18,9 @@ const nombre = ref('')
 const esPompe = ref(false)
 const cardinal = ref<Concepto[]>([])
 const secundarios = ref<Concepto[]>([])
+const codigo = ref('')
+const genes = ref('')
+const herencia = ref<Esquemas['PatologiaApigenAlta']['herencia'] | ''>('')
 
 function abrir(p: Patologia | null): void {
   editando.value = p
@@ -26,6 +29,9 @@ function abrir(p: Patologia | null): void {
   esPompe.value = p?.es_pompe ?? false
   cardinal.value = p ? [p.sintoma_cardinal] : []
   secundarios.value = p ? [...p.secundarios] : []
+  codigo.value = ''
+  genes.value = ''
+  herencia.value = ''
   exito.value = null
 }
 
@@ -37,11 +43,20 @@ async function guardar(): Promise<void> {
     secundarios_ids: secundarios.value.map((s) => s.concept_id),
     es_pompe: esPompe.value,
   }
+  const alta = herencia.value && {
+    ...body,
+    apigen_codigo: codigo.value,
+    genes: genes.value.toUpperCase().split(/[\s,;]+/).filter(Boolean),
+    herencia: herencia.value,
+  }
   const r = await ejecutar(
-    () =>
-      editando.value
-        ? ok(api.PUT('/gerente/patologias/{patologia_id}', { params: { path: { patologia_id: editando.value.id } }, body }))
-        : ok(api.POST('/gerente/patologias', { body })),
+    async () => {
+      if (editando.value) {
+        return ok(api.PUT('/gerente/patologias/{patologia_id}', { params: { path: { patologia_id: editando.value.id } }, body }))
+      }
+      if (!alta) return
+      return ok(api.POST('/gerente/patologias', { body: alta }))
+    },
     editando.value ? 'Patología modificada.' : 'Patología dada de alta.',
   )
   if (r) {
@@ -65,6 +80,21 @@ async function guardar(): Promise<void> {
     <form v-if="abierto" class="tarjeta formulario" @submit.prevent="guardar">
       <h2>{{ editando ? `Modificar ${editando.nombre}` : 'Nueva Patología' }}</h2>
       <label class="campo"><span>Nombre</span><input v-model="nombre" required /></label>
+      <template v-if="!editando">
+        <label class="campo"><span>Código de Apigen</span><input v-model.trim="codigo" required maxlength="40" /></label>
+        <label class="campo">
+          <span>Genes</span>
+          <input v-model.trim="genes" required placeholder="Símbolos separados por coma" />
+        </label>
+        <label class="campo">
+          <span>Herencia</span>
+          <select v-model="herencia" required>
+            <option value="" disabled>Elegí la herencia</option>
+            <option value="autosomica_recesiva">Autosómica recesiva</option>
+            <option value="ligada_al_x">Ligada al cromosoma X</option>
+          </select>
+        </label>
+      </template>
       <BuscadorSnomed v-model="cardinal" origen="gerente" :multiple="false" etiqueta="Síntoma cardinal" />
       <BuscadorSnomed v-model="secundarios" origen="gerente" etiqueta="Síntomas secundarios (al menos dos)" />
       <label class="fila"><input v-model="esPompe" type="checkbox" /> Es Pompe (activa la regla de Urgente en menores de 4 meses)</label>

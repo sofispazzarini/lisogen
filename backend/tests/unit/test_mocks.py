@@ -21,15 +21,14 @@ from app.integrations.registro import CAMPOS_SENSIBLES, _resumir
     [
         ("Fabry", ["GLA"]),
         ("Pompe", ["GAA"]),
-        ("MPS 1", ["IDUA"]),
+        ("MPS1", ["IDUA"]),
         ("Gaucher", ["GBA1"]),
         ("ASMD", ["SMPD1"]),
-        ("fábry", ["GLA"]),
         ("Desconocida", []),
     ],
 )
 async def test_genes_por_patologia(patologia: str, genes: list[str]) -> None:
-    assert await mock.BioinformaticaMock().genes_por_patologia(patologia=patologia) == genes
+    assert await mock.BioinformaticaMock().genes_por_patologia(codigo=patologia) == genes
 
 
 async def test_genes_de_hallazgos_secundarios() -> None:

@@ -91,6 +91,9 @@ class StorageMinio:
 
         return await asyncio.to_thread(_leer)
 
+    async def eliminar(self, *, clave: str) -> None:
+        await asyncio.to_thread(self._cliente.remove_object, self._s.minio_bucket, clave)
+
     async def url_firmada(self, *, clave: str, nombre_descarga: str) -> str:
         return await asyncio.to_thread(
             self._publico.presigned_get_object,
@@ -112,6 +115,9 @@ class StorageMemoria:
 
     async def leer(self, *, clave: str) -> bytes:
         return self.objetos[clave][0]
+
+    async def eliminar(self, *, clave: str) -> None:
+        self.objetos.pop(clave, None)
 
     async def url_firmada(self, *, clave: str, nombre_descarga: str) -> str:
         return f"memoria://{clave}?firma=test&nombre={quote(nombre_descarga)}"

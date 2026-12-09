@@ -6,15 +6,43 @@ mismo contenido un reintento no duplica el correo. Usa `requests` en un hilo."""
 
 import asyncio
 import uuid
+from datetime import datetime
 from typing import Any
 
 import requests
 
 from app.config import Settings
+from app.domain.enums import EstadoMail
 from app.integrations.infra import MailSmtp
 
 TIMEOUT_SEG = 15
 MAX_ASUNTO, MAX_MENSAJE, MAX_CLAVE = 200, 10_000, 200
+
+
+def interpretar_entrega(respuesta: dict[str, Any], destinatario: str) -> tuple[EstadoMail, datetime | None]:
+    """El estado de cada envío describe la entrega al destinatario (guía, págs. 8–9)."""
+    envios = respuesta.get("envios")
+    if not isinstance(envios, list):
+        return EstadoMail.ENCOLADO, None
+    for envio in envios:
+        if not isinstance(envio, dict):
+            continue
+        destino = envio.get("destino")
+        if not isinstance(destino, str) or destino.casefold() != destinatario.casefold():
+            continue
+        if envio.get("estado") == "fallido":
+            return EstadoMail.FALLIDO, None
+        if envio.get("estado") == "enviado":
+            valor = envio.get("enviado_en")
+            if isinstance(valor, str):
+                try:
+                    fecha = datetime.fromisoformat(valor)
+                    if fecha.tzinfo is not None:
+                        return EstadoMail.ENVIADO, fecha
+                except ValueError:
+                    pass
+            return EstadoMail.ENVIADO, None
+    return EstadoMail.ENCOLADO, None
 
 
 class ErrorMailApi(Exception):
@@ -44,9 +72,13 @@ class MailApi:
             cabeceras["Idempotency-Key"] = clave
         try:
             r = requests.request(
-                metodo, f"{self._base}{ruta}", headers=cabeceras, json=cuerpo, timeout=TIMEOUT_SEG
+                metodo, f"{self._base}{ruta}", headers=cabeceras, json=cuerpo, timeout=TIMEOUT_SEG,
+                allow_redirects=False,
             )
             r.raise_for_status()
+            esperados = (200, 202) if metodo == "POST" else (200,)
+            if r.status_code not in esperados:
+                raise ErrorMailApi(f"Respuesta inesperada de la API de Notificaciones: HTTP {r.status_code}")
             datos = r.json() if r.content else {}  # 202: encolado · 200: repetido, no se duplica
             return datos if isinstance(datos, dict) else {}
         except requests.HTTPError as e:
@@ -80,7 +112,12 @@ class MailApi:
         }
         r = await asyncio.to_thread(self._llamar, "POST", "/avisos", clave=clave, cuerpo=datos)
         aviso_id = r.get("id")
-        return aviso_id if isinstance(aviso_id, str) else None
+        if isinstance(aviso_id, str):
+            try:
+                return str(uuid.UUID(aviso_id))
+            except ValueError:
+                pass
+        raise ErrorMailApi("La respuesta del alta no incluye un ID de aviso válido.")
 
     async def estado(self, aviso_id: str) -> dict[str, Any]:
         """Estado de un aviso (`GET /avisos/{id}`): `estado` general y el detalle de cada envío en `envios`.

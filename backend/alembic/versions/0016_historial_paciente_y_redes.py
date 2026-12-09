@@ -5,15 +5,15 @@
 - `dispositivo_confiable.redes`: redes (IPv4 /24, IPv6 /64) desde las que el dispositivo ya ingresó con
   código verificado. Una red nueva en un dispositivo conocido vuelve a pedir el código (E7).
 
-Revision ID: 0010_historial_paciente_y_redes
-Revises: 0009_cdss_servicio_externo
+Revision ID: 0016_historial_paciente_y_redes
+Revises: 0015_reevaluacion_vus
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0010_historial_paciente_y_redes"
-down_revision = "0009_cdss_servicio_externo"
+revision = "0016_historial_paciente_y_redes"
+down_revision = "0015_reevaluacion_vus"
 branch_labels = None
 depends_on = None
 

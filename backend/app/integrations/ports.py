@@ -6,11 +6,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Protocol
 
+from app.schemas.comun import ClasificacionApigen, HallazgoApigen
+
+ResultadoDiagnostico = Literal["POSITIVO", "PORTADOR", "NEGATIVO"]
+
 
 @dataclass(frozen=True)
 class VarianteExterna:
     nomenclatura: str
     id_externo: str
+    clasificacion: ClasificacionApigen | None = None
 
 
 SexoFamiliograma = Literal["hombre", "mujer", "no_identificado"]
@@ -128,12 +133,28 @@ class Parada:
 
 
 class BioinformaticaPort(Protocol):
-    async def genes_por_patologia(self, *, patologia: str) -> list[str]: ...
+    async def genes_por_patologia(self, *, codigo: str, grupo_id: str | None = None) -> list[str]: ...
+
+    async def alta_patologia(
+        self, *, grupo_id: str, codigo: str, nombre: str, genes: list[str], herencia: str
+    ) -> None: ...
     async def genes_hallazgos_secundarios(self) -> list[str]: ...
     async def variantes_por_gen(
         self, *, gen: str, texto: str = "", limite: int = 50, offset: int = 0
     ) -> list[VarianteExterna]: ...
     async def variante_exacta(self, *, gen: str, nomenclatura: str) -> VarianteExterna | None: ...
+
+    async def herencias_patologias(self, *, grupo_id: str | None) -> dict[str, str]: ...
+
+    async def herencias_secundarios(self) -> dict[str, str]: ...
+
+    async def resultado_diagnostico(
+        self, *, codigo: str, grupo_id: str | None, variantes: list[str]
+    ) -> ResultadoDiagnostico: ...
+
+    async def evaluar_secundarios(
+        self, *, variantes: list[str], excluir_patologias: list[str]
+    ) -> list[HallazgoApigen]: ...
 
 
 @dataclass(frozen=True)
@@ -285,6 +306,7 @@ class StoragePort(Protocol):
     """MinIO privado. Nunca se exponen claves: sólo URLs firmadas de corta duración."""
 
     async def guardar(self, *, clave: str, contenido: bytes, mime: str) -> None: ...
+    async def eliminar(self, *, clave: str) -> None: ...
     async def leer(self, *, clave: str) -> bytes: ...
     async def url_firmada(self, *, clave: str, nombre_descarga: str) -> str: ...
 

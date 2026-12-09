@@ -1,18 +1,21 @@
-"""Errores de negocio. La API los traduce a 409/422 con cuerpo {code, message} en español."""
+"""Errores de negocio con estado HTTP y cuerpo {code, message} en español."""
 
 import unicodedata
 from typing import Literal
 
 
 class ErrorNegocio(Exception):
-    """Violación de una regla de negocio. `status`: 422 = datos inválidos; 409 = conflicto de estado;
-    502 = falló un módulo externo."""
+    """Error de una operación con un estado HTTP explícito.
+
+    El 502 indica un fallo de un módulo externo. El 503 indica una operación
+    indisponible por falta de configuración del servidor.
+    """
 
     def __init__(
         self,
         code: str,
         message: str,
-        status: Literal[401, 403, 404, 409, 422, 429, 502] = 422,
+        status: Literal[401, 403, 404, 409, 422, 429, 502, 503] = 422,
         *,
         campos: list[str] | None = None,
     ) -> None:
@@ -26,6 +29,16 @@ class ErrorNegocio(Exception):
 class Conflicto(ErrorNegocio):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(code, message, status=409)
+
+
+class DiscrepanciaResultado(Conflicto):
+    def __init__(self, huella: str, diferencias: list[dict[str, str]]) -> None:
+        super().__init__(
+            "CLASIFICACION_DISCREPANTE",
+            "Revisá las diferencias de clasificación antes de confirmar el resultado.",
+        )
+        self.huella = huella
+        self.diferencias = diferencias
 
 
 class NoEncontrado(ErrorNegocio):

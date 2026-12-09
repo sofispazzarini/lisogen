@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import ForeignKey, Integer, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.enums import ClasifVariante, TipoResultado
@@ -21,7 +23,8 @@ class Resultado(Base):
     __tablename__ = "resultado"
     id: Mapped[int] = mapped_column(primary_key=True)
     estudio_id: Mapped[int] = mapped_column(ForeignKey("estudio.id"), unique=True)
-    tipo: Mapped[TipoResultado] = mapped_column(pg_enum(TipoResultado, "tipo_resultado"))
+    tipo: Mapped[TipoResultado | None] = mapped_column(pg_enum(TipoResultado, "tipo_resultado"))
+    detalle: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     pdf_id: Mapped[int | None] = mapped_column(ForeignKey("archivo.id"))
     confirmado_por: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     confirmado_at: Mapped[datetime] = mapped_column(server_default=func.now())

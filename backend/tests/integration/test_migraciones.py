@@ -2,7 +2,7 @@
 0003 agrega las columnas de la solicitud de Obra Social (DECISIONES S37), la 0004 las del familiograma
 (D2), la 0005 el id del retiro de FedEx (D3), la 0006 el número de familia y la mala calidad (D4), la 0007
 une las ramas de Mercado Pago y development, la 0008 agrega el acceso a la historia clínica (D5), la 0009
-el servicio CDSS (D6) y la 0010 el historial del Paciente y las redes de los dispositivos (D7).
+el servicio CDSS (D6) y la 0016 el historial del Paciente y las redes de los dispositivos (D8).
 Cada prueba de migración usa una base propia. Las revisiones de cada rama se prueban por separado
 de la revisión que las une."""
 
@@ -215,7 +215,11 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
 
     esperadas = set(re.findall(r"CREATE TABLE (\w+)", Path(SCHEMA_SQL).read_text(encoding="utf-8")))
     # Tablas que crean migraciones posteriores a schema.sql.
-    de_migraciones = {"intento_mercadopago", "acceso_historia", "historial_paciente"}
+    de_migraciones = {
+        "intento_mercadopago", "acceso_historia", "alta_patologia_apigen",
+        "generacion_sin_orden", "muestra_estado_historial", "reevaluacion_vus",
+        "historial_paciente",
+    }
     assert set(Base.metadata.tables) == esperadas | de_migraciones
 
 
@@ -310,9 +314,125 @@ def test_migracion_0009_cdss_ida_y_vuelta(mig: str) -> None:
     assert _scalar(mig, "SELECT 'CDSS' = ANY(enum_range(NULL::servicio_externo)::text[])") is True
 
 
-def test_migracion_0010_historial_y_redes_ida_y_vuelta(mig: str) -> None:
+def test_migracion_0010_conserva_relaciones_y_vincula_patologias_base(mig: str) -> None:
     cfg = alembic_config(mig)
     command.upgrade(cfg, "0009_cdss_servicio_externo")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("INSERT INTO snomed_concepto VALUES (1, 'Cardinal')")
+        c.execute("INSERT INTO patologia (id, nombre, sintoma_cardinal_id) VALUES (10, 'MPS 1', 1)")
+        c.execute("INSERT INTO patologia (id, nombre, sintoma_cardinal_id) VALUES (11, 'Local', 1)")
+        c.execute("INSERT INTO gen (id, simbolo) VALUES (15, 'IDUA')")
+        c.execute("INSERT INTO patologia_gen VALUES (10, 15)")
+
+    command.upgrade(cfg, "0010_patologia_apigen")
+    assert _scalar(mig, "SELECT apigen_codigo FROM patologia WHERE id=10") == "MPS1"
+    assert _scalar(mig, "SELECT apigen_codigo IS NULL FROM patologia WHERE id=11") is True
+    assert _scalar(mig, "SELECT gen_id FROM patologia_gen WHERE patologia_id=10") == 15
+
+
+def test_migracion_0011_vincula_recordatorios_desde_apigen(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0010_patologia_apigen")
+    command.upgrade(cfg, "0011_recordatorio_turno")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0011_recordatorio_turno"
+    assert _scalar(
+        mig,
+        "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_schema='public' AND table_name='notificacion' AND column_name='turno_id'",
+    ) == "YES"
+    assert _scalar(
+        mig, "SELECT confrelid = 'turno'::regclass FROM pg_constraint WHERE conname='fk_notificacion_turno'"
+    ) is True
+
+
+def test_migracion_0012_vincula_historial_y_generacion_desde_turnos(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0011_recordatorio_turno")
+    command.upgrade(cfg, "0012_orden_e_historial_muestra")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0012_orden_e_historial_muestra"
+    assert _scalar(
+        mig, "SELECT count(*) FROM pg_constraint WHERE conrelid='muestra_estado_historial'::regclass "
+        "AND contype='f' AND confrelid IN ('muestra'::regclass, 'usuario'::regclass)"
+    ) == 2
+    assert _scalar(mig, "SELECT count(*) FROM generacion_sin_orden") == 0
+
+
+def test_migracion_0013_conserva_avisos_anteriores_sin_reenviarlos(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0012_orden_e_historial_muestra")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("""
+            INSERT INTO usuario (id, email, password_hash, rol, nombre, apellido, telefono)
+            VALUES (1, 'demo@example.test', 'hash', 'PACIENTE', 'Demo', 'Usuario', '000')
+        """)
+        c.execute("""
+            INSERT INTO notificacion (usuario_id, canal, asunto, cuerpo, enviada_at)
+            VALUES (1, 'MAIL', 'Pendiente', 'Demo', NULL),
+                   (1, 'MAIL', 'Anterior', 'Demo', now()),
+                   (1, 'APP', 'Interno', 'Demo', NULL)
+        """)
+    command.upgrade(cfg, "0013_seguimiento_mail")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0013_seguimiento_mail"
+    assert _scalar(mig, "SELECT mail_estado FROM notificacion WHERE asunto='Anterior'") == "HISTORICO"
+    assert _scalar(mig, "SELECT mail_estado FROM notificacion WHERE asunto='Pendiente'") == "PENDIENTE"
+    assert _scalar(
+        mig, "SELECT mail_destinatario FROM notificacion WHERE asunto='Pendiente'"
+    ) == "demo@example.test"
+    assert _scalar(mig, "SELECT mail_estado IS NULL FROM notificacion WHERE canal='APP'") is True
+
+
+def test_migracion_0014_conserva_informe_historico(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0013_seguimiento_mail")
+    with psycopg.connect(url_libpq(mig), autocommit=True) as c:
+        c.execute("""
+            INSERT INTO usuario (id, email, password_hash, rol, nombre, apellido, telefono)
+            VALUES (1, 'medico@example.test', 'hash', 'MEDICO_TRATANTE', 'Demo', 'Medico', '000'),
+                   (2, 'bio@example.test', 'hash', 'BIOINFORMATICO', 'Demo', 'Bio', '000');
+            INSERT INTO profesional_medico (usuario_id, matricula) VALUES (1, 'DEMO');
+            INSERT INTO paciente (id, dni, nombre, apellido, fecha_nacimiento, telefono, email_contacto,
+                                  es_menor_al_alta, resumen_historia_clinica, medico_alta_id)
+            VALUES (1, '1000', 'Demo', 'Paciente', '2000-01-01', '000',
+                    'demo@example.test', false, 'Demo', 1);
+            INSERT INTO estudio (id, codigo, paciente_id, medico_tratante_id, estado, bioinformatico_id)
+            VALUES (1, 'EST-DEMO', 1, 1, 'FINALIZADO', 2);
+            INSERT INTO archivo (id, tipo, nombre, mime, tamano_bytes, storage_key, sha256)
+            VALUES (1, 'RESULTADO_PDF', 'historico.pdf', 'application/pdf', 42,
+                    'resultado/demo', repeat('0', 64));
+            INSERT INTO resultado (estudio_id, tipo, pdf_id, confirmado_por)
+            VALUES (1, 'POSITIVO', 1, 2);
+        """)
+    command.upgrade(cfg, "0014_resultado_apigen")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0014_resultado_apigen"
+    assert _scalar(mig, "SELECT tipo FROM resultado") == "POSITIVO"
+    assert _scalar(mig, "SELECT pdf_id FROM resultado") == 1
+    assert _scalar(mig, "SELECT detalle IS NULL FROM resultado") is True
+    assert _scalar(
+        mig, "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_name='resultado' AND column_name='tipo'"
+    ) == "YES"
+
+
+def test_migracion_0015_reevaluacion_vus_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0014_resultado_apigen")
+    command.upgrade(cfg, "0015_reevaluacion_vus")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0015_reevaluacion_vus"
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") == "reevaluacion_vus"
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='estado_reevaluacion_vus'") == 1
+
+    command.downgrade(cfg, "0014_resultado_apigen")
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") is None
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='estado_reevaluacion_vus'") == 0
+
+    command.upgrade(cfg, "0015_reevaluacion_vus")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0015_reevaluacion_vus"
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") == "reevaluacion_vus"
+
+
+def test_migracion_0016_historial_y_redes_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0015_reevaluacion_vus")
     with psycopg.connect(url_libpq(mig), autocommit=True) as c:  # un dispositivo previo a la migración
         c.execute(
             "INSERT INTO usuario (email, password_hash, rol, nombre, apellido, telefono) "
@@ -323,11 +443,11 @@ def test_migracion_0010_historial_y_redes_ida_y_vuelta(mig: str) -> None:
             "SELECT id, 'h1', '192.168.1.77' FROM usuario"
         )
     command.upgrade(cfg, "head")
-    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0010_historial_paciente_y_redes"
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0016_historial_paciente_y_redes"
     assert _scalar(mig, "SELECT redes FROM dispositivo_confiable") == ["192.168.1.0/24"]
     assert _scalar(mig, "SELECT to_regclass('public.historial_paciente')::text") == "historial_paciente"
 
-    command.downgrade(cfg, "0009_cdss_servicio_externo")
+    command.downgrade(cfg, "0015_reevaluacion_vus")
     assert _scalar(mig, "SELECT to_regclass('public.historial_paciente')::text") is None
     assert (
         _scalar(

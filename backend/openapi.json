@@ -777,6 +777,48 @@
         "title": "ConceptoMov",
         "type": "string"
       },
+      "ConflictoResultadoSalida": {
+        "properties": {
+          "code": {
+            "examples": [
+              "TRANSICION_INVALIDA"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "diferencias": {
+            "items": {
+              "$ref": "#/components/schemas/DiscrepanciaClasificacion"
+            },
+            "title": "Diferencias",
+            "type": "array"
+          },
+          "huella": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Huella"
+          },
+          "message": {
+            "examples": [
+              "El Estudio no puede pasar de Creado a Pagado."
+            ],
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ConflictoResultadoSalida",
+        "type": "object"
+      },
       "CotizacionMercadoPago": {
         "properties": {
           "ars_por_usd": {
@@ -964,6 +1006,39 @@
           "tipo_sospecha"
         ],
         "title": "DiagnosticoSalida",
+        "type": "object"
+      },
+      "DiscrepanciaClasificacion": {
+        "properties": {
+          "clasificacion": {
+            "$ref": "#/components/schemas/ClasifVariante"
+          },
+          "clasificacion_apigen": {
+            "enum": [
+              "patogenica",
+              "probablemente_patogenica",
+              "vus",
+              "benigna"
+            ],
+            "title": "Clasificacion Apigen",
+            "type": "string"
+          },
+          "gen": {
+            "title": "Gen",
+            "type": "string"
+          },
+          "nomenclatura": {
+            "title": "Nomenclatura",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gen",
+          "nomenclatura",
+          "clasificacion",
+          "clasificacion_apigen"
+        ],
+        "title": "DiscrepanciaClasificacion",
         "type": "object"
       },
       "Error": {
@@ -1241,6 +1316,13 @@
             "title": "Patologias",
             "type": "array"
           },
+          "patologias_estudio": {
+            "items": {
+              "$ref": "#/components/schemas/Opcion"
+            },
+            "title": "Patologias Estudio",
+            "type": "array"
+          },
           "tipo": {
             "$ref": "#/components/schemas/TipoEstudio"
           },
@@ -1450,6 +1532,29 @@
             "title": "Estado Etiqueta",
             "type": "string"
           },
+          "evaluaciones": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluacionPatologia"
+            },
+            "title": "Evaluaciones",
+            "type": "array"
+          },
+          "formato_resultado": {
+            "anyOf": [
+              {
+                "enum": [
+                  "HISTORICO",
+                  "LOCAL",
+                  "POR_PATOLOGIA"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato Resultado"
+          },
           "patologias": {
             "items": {
               "type": "string"
@@ -1544,6 +1649,122 @@
           "version"
         ],
         "title": "EstudioResumen",
+        "type": "object"
+      },
+      "EvaluacionPatologia": {
+        "properties": {
+          "codigo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo"
+          },
+          "genes_evaluados": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genes Evaluados",
+            "type": "array"
+          },
+          "grupo_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grupo Id"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "patologia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patologia Id"
+          },
+          "resultado": {
+            "enum": [
+              "POSITIVO",
+              "PORTADOR",
+              "NEGATIVO",
+              "NO_EVALUABLE"
+            ],
+            "title": "Resultado",
+            "type": "string"
+          },
+          "sin_resolver_por_vus": {
+            "default": false,
+            "title": "Sin Resolver Por Vus",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nombre",
+          "codigo",
+          "grupo_id",
+          "resultado"
+        ],
+        "title": "EvaluacionPatologia",
+        "type": "object"
+      },
+      "EvaluacionSecundaria": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "COMPLETA",
+              "PARCIAL",
+              "NO_CONCLUYENTE"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "hallazgos": {
+            "items": {
+              "$ref": "#/components/schemas/HallazgoApigen"
+            },
+            "title": "Hallazgos",
+            "type": "array"
+          },
+          "no_evaluables": {
+            "items": {
+              "$ref": "#/components/schemas/GenNoEvaluable"
+            },
+            "title": "No Evaluables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "estado",
+          "hallazgos",
+          "no_evaluables"
+        ],
+        "title": "EvaluacionSecundaria",
         "type": "object"
       },
       "FamiliarEntrada": {
@@ -1714,6 +1935,24 @@
         "title": "GenEstudio",
         "type": "object"
       },
+      "GenNoEvaluable": {
+        "properties": {
+          "gen": {
+            "title": "Gen",
+            "type": "string"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gen",
+          "motivo"
+        ],
+        "title": "GenNoEvaluable",
+        "type": "object"
+      },
       "GenerarCuponesEntrada": {
         "properties": {
           "cantidad": {
@@ -1759,9 +1998,14 @@
           "patologia_id": {
             "title": "Patologia Id",
             "type": "integer"
+          },
+          "vinculada_apigen": {
+            "title": "Vinculada Apigen",
+            "type": "boolean"
           }
         },
         "required": [
+          "vinculada_apigen",
           "patologia_id",
           "patologia",
           "genes",
@@ -1781,6 +2025,50 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HallazgoApigen": {
+        "properties": {
+          "clasificacion": {
+            "enum": [
+              "patogenica",
+              "probablemente_patogenica",
+              "vus",
+              "benigna"
+            ],
+            "title": "Clasificacion",
+            "type": "string"
+          },
+          "condicion": {
+            "title": "Condicion",
+            "type": "string"
+          },
+          "copias": {
+            "title": "Copias",
+            "type": "integer"
+          },
+          "gen": {
+            "title": "Gen",
+            "type": "string"
+          },
+          "herencia": {
+            "title": "Herencia",
+            "type": "string"
+          },
+          "hgvs_c": {
+            "title": "Hgvs C",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gen",
+          "hgvs_c",
+          "clasificacion",
+          "condicion",
+          "herencia",
+          "copias"
+        ],
+        "title": "HallazgoApigen",
         "type": "object"
       },
       "HistoriaCompartida": {
@@ -2934,6 +3222,64 @@
         "title": "Parentesco",
         "type": "string"
       },
+      "PatologiaApigenAlta": {
+        "properties": {
+          "apigen_codigo": {
+            "title": "Apigen Codigo",
+            "type": "string"
+          },
+          "es_pompe": {
+            "default": false,
+            "title": "Es Pompe",
+            "type": "boolean"
+          },
+          "genes": {
+            "items": {
+              "pattern": "^[A-Za-z0-9-]{2,15}$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Genes",
+            "type": "array"
+          },
+          "herencia": {
+            "enum": [
+              "autosomica_recesiva",
+              "ligada_al_x"
+            ],
+            "title": "Herencia",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "secundarios_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Secundarios Ids",
+            "type": "array"
+          },
+          "sintoma_cardinal_id": {
+            "title": "Sintoma Cardinal Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nombre",
+          "sintoma_cardinal_id",
+          "secundarios_ids",
+          "apigen_codigo",
+          "genes",
+          "herencia"
+        ],
+        "title": "PatologiaApigenAlta",
+        "type": "object"
+      },
       "PatologiaEntrada": {
         "properties": {
           "es_pompe": {
@@ -3429,6 +3775,40 @@
       },
       "ResultadoEntrada": {
         "properties": {
+          "aceptar_discrepancias": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aceptar Discrepancias"
+          },
+          "fases": {
+            "maxProperties": 100,
+            "patternProperties": {
+              "^[A-Za-z0-9-]{2,15}$": {
+                "enum": [
+                  "CIS",
+                  "TRANS"
+                ],
+                "type": "string"
+              }
+            },
+            "title": "Fases",
+            "type": "object"
+          },
+          "patologias_sin_resolver_por_vus": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Patologias Sin Resolver Por Vus",
+            "type": "array"
+          },
           "variantes": {
             "items": {
               "$ref": "#/components/schemas/VarianteEntrada"
@@ -3448,6 +3828,23 @@
             "title": "Confirmado At",
             "type": "string"
           },
+          "formato": {
+            "default": "HISTORICO",
+            "enum": [
+              "HISTORICO",
+              "LOCAL",
+              "POR_PATOLOGIA"
+            ],
+            "title": "Formato",
+            "type": "string"
+          },
+          "patologias": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluacionPatologia"
+            },
+            "title": "Patologias",
+            "type": "array"
+          },
           "pdf_url": {
             "anyOf": [
               {
@@ -3459,8 +3856,25 @@
             ],
             "title": "Pdf Url"
           },
+          "secundarios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluacionSecundaria"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tipo": {
-            "$ref": "#/components/schemas/TipoResultado"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoResultado"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "variantes": {
             "items": {
@@ -3779,6 +4193,23 @@
       },
       "VarianteCatalogo": {
         "properties": {
+          "clasificacion_apigen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "patogenica",
+                  "probablemente_patogenica",
+                  "vus",
+                  "benigna"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clasificacion Apigen"
+          },
           "id_externo": {
             "anyOf": [
               {
@@ -3807,6 +4238,21 @@
           "clasificacion": {
             "$ref": "#/components/schemas/ClasifVariante"
           },
+          "copias": {
+            "anyOf": [
+              {
+                "enum": [
+                  1,
+                  2
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copias"
+          },
           "gen": {
             "pattern": "^[A-Za-z0-9-]{2,15}$",
             "title": "Gen",
@@ -3831,6 +4277,53 @@
         "properties": {
           "clasificacion": {
             "$ref": "#/components/schemas/ClasifVariante"
+          },
+          "clasificacion_apigen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "patogenica",
+                  "probablemente_patogenica",
+                  "vus",
+                  "benigna"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clasificacion Apigen"
+          },
+          "copias": {
+            "anyOf": [
+              {
+                "enum": [
+                  1,
+                  2
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copias"
+          },
+          "fase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CIS",
+                  "TRANS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fase"
           },
           "gen": {
             "title": "Gen",
@@ -6081,7 +6574,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ConflictoResultadoSalida"
                 }
               }
             },
@@ -6954,7 +7447,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PatologiaEntrada"
+                "$ref": "#/components/schemas/PatologiaApigenAlta"
               }
             }
           },
@@ -7010,6 +7503,26 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "security": [

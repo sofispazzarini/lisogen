@@ -44,6 +44,9 @@ from app.models import IntegracionLog
 CAMPOS_SENSIBLES: Final = frozenset(
     {
         "destinatario",
+        "destinatarios",
+        "destino",
+        "envios",
         "asunto",
         "cuerpo",
         "familiares",
@@ -240,6 +243,12 @@ class Integraciones:
     @property
     def mail(self) -> MailPort:
         return cast(MailPort, self._r(self._a.mail, ServicioExterno.MAIL))
+
+    @property
+    def mail_api(self) -> MailApi | None:
+        if not isinstance(self._a.mail, MailApi):
+            return None
+        return cast(MailApi, self._r(self._a.mail, ServicioExterno.MAIL))
 
     @property
     def cdss(self) -> CdssPort:

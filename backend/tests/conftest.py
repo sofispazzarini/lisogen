@@ -16,7 +16,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from app.config import get_settings
-from app.db import ejecutar_post_commit, get_session
+from app.db import ejecutar_post_commit, ejecutar_post_rollback, get_session
 from app.integrations.infra import MailMemoria
 from app.integrations.registro import Adaptadores, Integraciones
 
@@ -145,6 +145,7 @@ async def cliente(session: AsyncSession, adaptadores: Adaptadores) -> AsyncItera
                 await request_tx.rollback()
             else:
                 await session.rollback()
+            await ejecutar_post_rollback(session)
             raise
         await ejecutar_post_commit(session)
         await session.commit()

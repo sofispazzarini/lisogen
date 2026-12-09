@@ -81,7 +81,7 @@ class Familiar(Base):
 
 
 class HistorialPaciente(Base):
-    """Cambio hecho en la ficha del Paciente o en sus familiares (migración 0010). El alta no se guarda
+    """Cambio hecho en la ficha del Paciente o en sus familiares (migración 0016). El alta no se guarda
     acá: sale de `Paciente.created_at` y `Paciente.medico_alta_id`."""
 
     __tablename__ = "historial_paciente"

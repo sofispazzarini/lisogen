@@ -174,16 +174,16 @@ async def asignar_a_medico(
         except ErrorCupones as e:
             if hechos:
                 # los anteriores ya quedaron asignados en la API: se confirman acá antes de informar el error
-                _avisar_al_medico(session, medico, hechos)
+                await _avisar_al_medico(session, medico, hechos)
                 await session.commit()
             raise _rechazo(e) from e
         c.estado, c.medico_asignado_id, c.asignado_medico_at = EstadoCupon.ASIGNADO_MEDICO, medico.id, ahora()
         hechos += 1
-    _avisar_al_medico(session, medico, hechos)
+    await _avisar_al_medico(session, medico, hechos)
 
 
-def _avisar_al_medico(session: AsyncSession, medico: Usuario, cantidad: int) -> None:
-    notificar(
+async def _avisar_al_medico(session: AsyncSession, medico: Usuario, cantidad: int) -> None:
+    await notificar(
         session,
         medico.id,
         "Recibiste Cupones de descuento",
@@ -221,7 +221,7 @@ async def asignar_a_paciente(
         ahora(),
     )
     if paciente.usuario_id:
-        notificar(
+        await notificar(
             session,
             paciente.usuario_id,
             "Tenés un Cupón de descuento",

@@ -170,9 +170,11 @@ def validar_slot(inicio: datetime, feriados: Collection[date], ahora: datetime) 
         )
 
 
-def momento_recordatorio(inicio: datetime) -> datetime:
-    """SUPUESTO S16: el recordatorio sale el día anterior al Turno a las 9:00 hora Argentina."""
+def momento_recordatorio(inicio: datetime, feriados: Collection[date]) -> datetime:
+    """S16: el día hábil anterior al Turno a las 9:00 hora Argentina."""
     dia_anterior = inicio.astimezone(TZ_AR).date() - timedelta(days=1)
+    while not es_dia_habil(dia_anterior, feriados):
+        dia_anterior -= timedelta(days=1)
     return datetime.combine(dia_anterior, APERTURA, tzinfo=TZ_AR).astimezone(UTC)
 
 
@@ -275,6 +277,30 @@ def tipo_resultado(clasificaciones: Iterable[ClasifVariante]) -> TipoResultado:
     if ClasifVariante.SIGNIFICADO_INCIERTO in c:
         return TipoResultado.NO_CONCLUYENTE
     return TipoResultado.NEGATIVO
+
+
+# ---------------------------------------------------------------------------
+# Reevaluación anual por VUS (punto 11)
+# ---------------------------------------------------------------------------
+
+
+def fecha_reevaluacion_vus(confirmado_at: datetime) -> datetime:
+    """12 meses calendario desde la confirmación del resultado en hora Argentina (29/02 → 28/02)."""
+    if confirmado_at.tzinfo is None:
+        raise ErrorNegocio("FECHA_INVALIDA", "La fecha de confirmación debe incluir zona horaria.")
+    local = confirmado_at.astimezone(TZ_AR)
+    fecha_destino = sumar_meses(local.date(), 12)
+    return datetime.combine(fecha_destino, local.time(), tzinfo=TZ_AR).astimezone(UTC)
+
+
+def puede_quedar_sin_resolver_por_vus(
+    resultado_patologia: str, clasificaciones_bio: Iterable[ClasifVariante]
+) -> bool:
+    """Sólo una patología no resuelta (ni POSITIVO ni NO_EVALUABLE) con al menos una VUS según el
+    Bioinformático puede marcarse explícitamente como sin resolver por VUS."""
+    if resultado_patologia in ("POSITIVO", "NO_EVALUABLE"):
+        return False
+    return ClasifVariante.SIGNIFICADO_INCIERTO in set(clasificaciones_bio)
 
 
 # ---------------------------------------------------------------------------

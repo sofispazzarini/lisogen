@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 
 from app.config import Settings
-from app.integrations.mail_api import ErrorMailApi, MailApi
+from app.domain.enums import EstadoMail
+from app.integrations.mail_api import ErrorMailApi, MailApi, interpretar_entrega
 
 AVISO = "696a0cfc-4925-4ee1-8426-41eb5040a0ea"
 PEDIDOS: list[dict[str, Any]] = []
@@ -74,12 +75,52 @@ async def test_enviar_devuelve_el_id_del_aviso(servidor: str) -> None:
     assert aviso == AVISO
 
 
+@pytest.mark.parametrize(("status", "cuerpo"), [(200, {"id": AVISO}), (202, {}), (202, {"id": "inválido"})])
+async def test_alta_repetida_y_respuesta_sin_id(servidor: str, status: int, cuerpo: dict[str, str]) -> None:
+    RESPUESTA.update(status=status, cuerpo=cuerpo)
+    mail = _mail(servidor)
+    if status == 200:
+        assert await mail.enviar(destinatario="a@b.com", asunto="x", cuerpo="y") == AVISO
+    else:
+        with pytest.raises(ErrorMailApi, match="ID de aviso") as e:
+            await mail.enviar(destinatario="a@b.com", asunto="x", cuerpo="y")
+        assert not e.value.permanente
+
+
 async def test_estado_consulta_el_aviso_por_id(servidor: str) -> None:
     RESPUESTA.update(status=200, cuerpo={"id": AVISO, "estado": "parcial", "envios": []})
     r = await _mail(servidor).estado(AVISO)
     assert r["estado"] == "parcial"
     assert PEDIDOS[0]["ruta"] == f"/avisos/{AVISO}"
     assert PEDIDOS[0]["cabeceras"]["X-API-Key"] == "clave-secreta"
+
+
+@pytest.mark.parametrize(
+    ("general", "remoto", "esperado"),
+    [
+        ("pendiente", "pendiente", EstadoMail.ENCOLADO),
+        ("pendiente", "procesando", EstadoMail.ENCOLADO),
+        ("parcial", "enviado", EstadoMail.ENVIADO),
+        ("parcial", "fallido", EstadoMail.FALLIDO),
+    ],
+)
+def test_entrega_se_resuelve_por_destinatario(general: str, remoto: str, esperado: EstadoMail) -> None:
+    destinatario = "paciente@example.test"
+    otro = "enviado" if remoto == "fallido" else "fallido"
+    respuesta = {
+        "estado": general,
+        "envios": [
+            {"destino": "medico@example.test", "estado": otro, "intentos": 1, "ultimo_error": None},
+            {
+                "destino": destinatario,
+                "estado": remoto,
+                "intentos": 1,
+                "ultimo_error": None if remoto == "enviado" else "Error del proveedor",
+            },
+        ],
+    }
+    assert interpretar_entrega(respuesta, destinatario) == (esperado, None)
+    assert interpretar_entrega(respuesta, "otro@example.test") == (EstadoMail.ENCOLADO, None)
 
 
 async def test_estado_rechaza_un_id_que_no_es_uuid(servidor: str) -> None:
