@@ -32,6 +32,7 @@ from app.schemas.comun import (
     EvaluacionPatologia,
     FaseVariantes,
     GenEstudio,
+    Opcion,
 )
 
 SimboloGen = Annotated[
@@ -436,11 +437,13 @@ class VarianteEntrada(Esquema):
 class ResultadoEntrada(Esquema):
     variantes: list[VarianteEntrada] = Field(default_factory=list, max_length=100)
     fases: dict[SimboloGen, FaseVariantes] = Field(default_factory=dict, max_length=100)
+    patologias_sin_resolver_por_vus: list[int] = Field(default_factory=list, max_length=50)
     aceptar_discrepancias: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class EstudioAnalisis(EstudioResumen):
     genes: list[GenEstudio]
+    patologias_estudio: list[Opcion] = Field(default_factory=list)
     estudio_origen_codigo: str | None
     datos_crudos_url: str | None
     tomado_por_mi: bool

@@ -24,9 +24,9 @@ from app.models import (
     Usuario,
     Variante,
 )
-from app.schemas.comun import EstudioResumen, ResultadoDetallado, VarianteResultado
+from app.schemas.comun import EstudioResumen, Opcion, ResultadoDetallado, VarianteResultado
 from app.schemas.roles import EstudioAnalisis, ResultadoEntrada, VarianteCatalogo
-from app.services import consultas, evaluacion_apigen
+from app.services import consultas, evaluacion_apigen, reevaluaciones
 from app.services.comun import ahora, guardar_archivo, url_archivo
 from app.services.estudios import obtener_estudio
 from app.services.transiciones import transicionar
@@ -84,10 +84,12 @@ async def para_analisis(
     )  # el Reanálisis usa los datos crudos del exoma original
     crudos = await session.scalar(select(DatosCrudos).where(DatosCrudos.estudio_id == exoma_id))
     origen = await session.get(Estudio, estudio.estudio_origen_id) if estudio.estudio_origen_id else None
+    patologias = await evaluacion_apigen.patologias_del_estudio(session, estudio.id)
     base = await consultas.resumen(session, estudio.id)
     return EstudioAnalisis(
         **base.model_dump(),
         genes=await consultas.genes_del_estudio(session, estudio.id),
+        patologias_estudio=[Opcion(id=p.id, nombre=p.nombre) for p in patologias],
         estudio_origen_codigo=origen.codigo if origen else None,
         datos_crudos_url=await url_archivo(session, ints, crudos.archivo_id) if crudos else None,
         tomado_por_mi=estudio.bioinformatico_id == bio.id,
@@ -191,7 +193,13 @@ def _verificar_discrepancias(
     if not diferencias:
         return
     evidencia = json.dumps(
-        [estudio_id, [v.model_dump(mode="json") for v in variantes], ids_externos, datos.fases],
+        [
+            estudio_id,
+            [v.model_dump(mode="json") for v in variantes],
+            ids_externos,
+            datos.fases,
+            sorted(set(datos.patologias_sin_resolver_por_vus)),
+        ],
         sort_keys=True,
     )
     huella = hashlib.sha256(evidencia.encode()).hexdigest()
@@ -208,7 +216,10 @@ def _lineas_informe(detalle: ResultadoDetallado, tipo: TipoResultado | None) -> 
             lineas.append("No se pudo evaluar ninguna de las patologías.")
         for p in detalle.patologias:
             resultado = p.resultado.replace("_", " ").capitalize()
-            lineas.append(f"  - {p.nombre}: {resultado}" + (f". {p.motivo}" if p.motivo else ""))
+            extra = f". {p.motivo}" if p.motivo else ""
+            if p.sin_resolver_por_vus:
+                extra += " (sin resolver por VUS)"
+            lineas.append(f"  - {p.nombre}: {resultado}{extra}")
     secundarios = detalle.secundarios
     if secundarios is not None:
         lineas += ["", "Hallazgos secundarios"]
@@ -275,15 +286,26 @@ async def confirmar_resultado(
     secundarios = {g.simbolo for g in genes if g.origen == OrigenGen.HALLAZGO_SECUNDARIO.value}
     analizados = [g.simbolo for g in genes if g.simbolo not in secundarios]
     detalle = await evaluacion_apigen.evaluar(
-        catalogo, estudio, patologias, {g.simbolo for g in genes}, secundarios, variantes
+        catalogo,
+        estudio,
+        patologias,
+        {g.simbolo for g in genes},
+        secundarios,
+        variantes,
+        patologias_sin_resolver_por_vus=datos.patologias_sin_resolver_por_vus,
     )
     tipo = (
         None
         if patologias
         else tipo_resultado(v.clasificacion for v in variantes if not v.hallazgo_secundario)
     )
+    momento = ahora()
     resultado = Resultado(
-        estudio_id=estudio.id, tipo=tipo, confirmado_por=bio.id, detalle=detalle.model_dump(mode="json")
+        estudio_id=estudio.id,
+        tipo=tipo,
+        confirmado_por=bio.id,
+        confirmado_at=momento,
+        detalle=detalle.model_dump(mode="json"),
     )
     guardadas = await _guardar_variantes(session, seleccionadas)
     session.add(resultado)
@@ -337,5 +359,6 @@ async def confirmar_resultado(
             limpiar_al_revertir=True,
         )
     ).id
+    await reevaluaciones.programar_si_corresponde(session, estudio, detalle, momento)
     await transicionar(session, estudio, EstadoEstudio.FINALIZADO, bio, "Resultado disponible")
     return resultado

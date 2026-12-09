@@ -21,11 +21,12 @@ const catalogo = ref<Esquemas['VarianteCatalogo'][]>([])
 const seleccion = reactive({ gen: '', nomenclatura: '', clasificacion: null as Clasif | null })
 const variantes = ref<Esquemas['VarianteEntrada'][]>([])
 const fases = reactive<NonNullable<Esquemas['ResultadoEntrada']['fases']>>({})
+const patologiasVus = ref<number[]>([])
 const discrepancia = ref<Esquemas['ConflictoResultadoSalida'] | null>(null)
 const genesConFase = computed(() => [...new Set(variantes.value.map((v) => v.gen))]
   .filter((gen) => variantes.value.filter((v) => v.gen === gen).length > 1),
 )
-watch([variantes, fases], () => { discrepancia.value = null }, { deep: true })
+watch([variantes, fases, patologiasVus], () => { discrepancia.value = null }, { deep: true })
 const confirmacion = usarAccion()
 const filtro = ref('')
 const textoBuscado = ref('')
@@ -112,7 +113,12 @@ async function confirmar(huella?: string): Promise<void> {
     try {
       return await ok(api.POST('/bioinformatico/estudios/{estudio_id}/resultado', {
         ...path.value,
-        body: { variantes: variantes.value, fases, aceptar_discrepancias: huella },
+        body: {
+          variantes: variantes.value,
+          fases,
+          patologias_sin_resolver_por_vus: patologiasVus.value,
+          aceptar_discrepancias: huella,
+        },
       }))
     } catch (e) {
       if (e instanceof ErrorApi) discrepancia.value = e.discrepancia ?? null
@@ -216,6 +222,14 @@ async function confirmar(huella?: string): Promise<void> {
               </select>
             </label>
             <p v-if="!estudio.patologias.length">Conclusión local prevista: <strong>{{ titulo(tipoPrevisto) }}</strong></p>
+            <fieldset v-if="estudio.patologias_estudio?.length" class="campo">
+              <legend>Patologías sin resolver por VUS (reevaluación al año)</legend>
+              <label v-for="p in estudio.patologias_estudio" :key="p.id" class="fila">
+                <input v-model="patologiasVus" type="checkbox" :value="p.id" />
+                {{ p.nombre }}
+              </label>
+              <small class="suave">Marcá sólo las patologías que quedaron sin resolver por una VUS.</small>
+            </fieldset>
             <Alerta v-if="discrepancia?.huella" tipo="info">
               <p>La evaluación usa la clasificación de Apigen. El informe conservará ambas clasificaciones.</p>
               <ul>

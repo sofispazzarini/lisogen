@@ -17,9 +17,11 @@ from app.domain.reglas import (
     debe_sellar,
     es_menor_de_edad,
     es_urgente,
+    fecha_reevaluacion_vus,
     momento_recordatorio,
     monto_base,
     pierde_pago,
+    puede_quedar_sin_resolver_por_vus,
     slots_del_dia,
     sumar_meses,
     tipo_resultado,
@@ -283,6 +285,38 @@ def test_debe_sellar() -> None:
 )
 def test_tipo_resultado(clasif: list[C], esperado: TR) -> None:
     assert tipo_resultado(clasif) == esperado
+
+
+# --- Reevaluación anual por VUS (punto 11) -----------------------------------------------
+
+
+def test_fecha_reevaluacion_vus_12_meses_y_bisiesto() -> None:
+    confirmado = _ar(date(2026, 6, 15), 14, 30)
+    assert fecha_reevaluacion_vus(confirmado) == _ar(date(2027, 6, 15), 14, 30)
+
+    bisiesto = _ar(date(2024, 2, 29), 9, 45)
+    assert fecha_reevaluacion_vus(bisiesto) == _ar(date(2025, 2, 28), 9, 45)
+
+    with pytest.raises(ErrorNegocio) as exc:
+        fecha_reevaluacion_vus(datetime(2026, 6, 15, 14, 30))
+    assert exc.value.code == "FECHA_INVALIDA"
+
+
+@pytest.mark.parametrize(
+    ("resultado", "clasifs", "esperado"),
+    [
+        ("NEGATIVO", [C.SIGNIFICADO_INCIERTO], True),
+        ("PORTADOR", [C.PATOGENICA, C.SIGNIFICADO_INCIERTO], True),
+        ("NEGATIVO", [], False),
+        ("NEGATIVO", [C.BENIGNA], False),
+        ("POSITIVO", [C.PATOGENICA, C.SIGNIFICADO_INCIERTO], False),
+        ("NO_EVALUABLE", [C.SIGNIFICADO_INCIERTO], False),
+    ],
+)
+def test_puede_quedar_sin_resolver_por_vus(
+    resultado: str, clasifs: list[C], esperado: bool
+) -> None:
+    assert puede_quedar_sin_resolver_por_vus(resultado, clasifs) is esperado
 
 
 # --- Cupón --------------------------------------------------------------------------------

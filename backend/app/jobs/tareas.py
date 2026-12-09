@@ -15,7 +15,7 @@ from app.domain.errores import ErrorNegocio
 from app.integrations.mail_api import ErrorMailApi, interpretar_entrega
 from app.integrations.registro import Integraciones, get_adaptadores
 from app.models import CentroExtraccion, Estudio, Lote, Muestra, Notificacion, Paciente, Turno
-from app.services import logistica, lotes, turnos
+from app.services import logistica, lotes, reevaluaciones, turnos
 from app.services.comun import ahora
 
 log = logging.getLogger("lisogen.jobs")
@@ -198,6 +198,11 @@ async def actualizar_retiros_fedex(session: AsyncSession, ints: Integraciones) -
     return await simular_fedex(session, ints)
 
 
+async def procesar_reevaluaciones_vus(session: AsyncSession, ints: Integraciones) -> int:
+    """Encola en Bioinformática las reevaluaciones anuales por VUS cuyo plazo venció (punto 11)."""
+    return await reevaluaciones.procesar_vencidas(session)
+
+
 TAREAS: dict[str, Tarea] = {
     "orden_del_dia": generar_ordenes_del_dia,
     "cierre_de_jornada": cierre_de_jornada,
@@ -205,6 +210,7 @@ TAREAS: dict[str, Tarea] = {
     "mails": despachar_mails,
     "estado_mails": consultar_estado_mails,
     "fedex": actualizar_retiros_fedex,
+    "reevaluaciones_vus": procesar_reevaluaciones_vus,
 }
 
 

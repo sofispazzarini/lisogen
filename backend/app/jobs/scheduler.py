@@ -20,6 +20,8 @@ PROGRAMACION = {
     "mails": IntervalTrigger(seconds=15, timezone=TZ_AR),
     "estado_mails": IntervalTrigger(minutes=1, timezone=TZ_AR),
     "fedex": IntervalTrigger(minutes=1, timezone=TZ_AR),
+    # Reevaluaciones anuales por VUS (punto 11): revisa vencimientos cada hora.
+    "reevaluaciones_vus": IntervalTrigger(hours=1, timezone=TZ_AR),
 }
 
 

@@ -295,3 +295,52 @@ async def solicitar_reanalisis(
     )
     await notificar_bioinformaticos(session, estudio)
     return estudio
+
+
+async def crear_reevaluacion_vus(
+    session: AsyncSession,
+    *,
+    estudio_origen: Estudio,
+    exoma: Estudio,
+    patologias_y_genes: list[tuple[int, list[str]]],
+) -> Estudio:
+    """Reevaluación anual por VUS (punto 11): reutiliza datos crudos y selección histórica de genes
+    evaluados para las patologías elegibles, sin aplicar el filtro de genes nuevos de E6 ni sumar genes
+    nuevos del catálogo."""
+    simbolos = {s.upper() for _, lista in patologias_y_genes for s in lista}
+    if not simbolos:
+        raise ErrorNegocio("ESTUDIO_SIN_GENES", "La reevaluación no tiene genes históricos para analizar.")
+    genes = await _guardar_genes(session, simbolos)
+    estudio = await _nuevo_estudio(
+        session,
+        paciente_id=exoma.paciente_id,
+        medico_tratante_id=estudio_origen.medico_tratante_id,
+        tipo=TipoEstudio.REANALISIS,
+        estudio_origen_id=exoma.id,
+        evalua_hallazgos_secundarios=False,
+        urgente=False,
+    )
+    patologia_ids = list(dict.fromkeys(pid for pid, _ in patologias_y_genes))
+    session.add_all(EstudioPatologia(estudio_id=estudio.id, patologia_id=pid) for pid in patologia_ids)
+    vistos: dict[int, EstudioGen] = {}
+    for patologia_id, lista in patologias_y_genes:
+        for simbolo in lista:
+            gen = genes[simbolo.upper()]
+            if gen.id not in vistos:
+                vistos[gen.id] = EstudioGen(
+                    estudio_id=estudio.id,
+                    gen_id=gen.id,
+                    origen=OrigenGen.API_PATOLOGIA,
+                    patologia_id=patologia_id,
+                )
+    session.add_all(vistos.values())
+    await registrar_alta(session, estudio, None)
+    await transicionar(
+        session,
+        estudio,
+        EstadoEstudio.EN_ANALISIS_BIOINFORMATICA,
+        None,
+        f"Reevaluación anual por VUS del estudio {estudio_origen.codigo}",
+    )
+    await notificar_bioinformaticos(session, estudio)
+    return estudio

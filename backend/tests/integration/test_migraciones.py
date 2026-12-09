@@ -216,7 +216,7 @@ def test_modelos_orm_cubren_todas_las_tablas() -> None:
     # Tablas que crean migraciones posteriores a schema.sql.
     de_migraciones = {
         "intento_mercadopago", "acceso_historia", "alta_patologia_apigen",
-        "generacion_sin_orden", "muestra_estado_historial",
+        "generacion_sin_orden", "muestra_estado_historial", "reevaluacion_vus",
     }
     assert set(Base.metadata.tables) == esperadas | de_migraciones
 
@@ -400,7 +400,7 @@ def test_migracion_0014_conserva_informe_historico(mig: str) -> None:
             INSERT INTO resultado (estudio_id, tipo, pdf_id, confirmado_por)
             VALUES (1, 'POSITIVO', 1, 2);
         """)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0014_resultado_apigen")
     assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0014_resultado_apigen"
     assert _scalar(mig, "SELECT tipo FROM resultado") == "POSITIVO"
     assert _scalar(mig, "SELECT pdf_id FROM resultado") == 1
@@ -409,3 +409,20 @@ def test_migracion_0014_conserva_informe_historico(mig: str) -> None:
         mig, "SELECT is_nullable FROM information_schema.columns "
         "WHERE table_name='resultado' AND column_name='tipo'"
     ) == "YES"
+
+
+def test_migracion_0015_reevaluacion_vus_ida_y_vuelta(mig: str) -> None:
+    cfg = alembic_config(mig)
+    command.upgrade(cfg, "0014_resultado_apigen")
+    command.upgrade(cfg, "head")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0015_reevaluacion_vus"
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") == "reevaluacion_vus"
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='estado_reevaluacion_vus'") == 1
+
+    command.downgrade(cfg, "0014_resultado_apigen")
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") is None
+    assert _scalar(mig, "SELECT count(*) FROM pg_type WHERE typname='estado_reevaluacion_vus'") == 0
+
+    command.upgrade(cfg, "0015_reevaluacion_vus")
+    assert _scalar(mig, "SELECT version_num FROM alembic_version") == "0015_reevaluacion_vus"
+    assert _scalar(mig, "SELECT to_regclass('public.reevaluacion_vus')::text") == "reevaluacion_vus"

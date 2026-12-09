@@ -114,11 +114,14 @@ class VarianteResultado(Esquema):
 
 
 class EvaluacionPatologia(Esquema):
+    patologia_id: int | None = None
     nombre: str
     codigo: str | None
     grupo_id: str | None
     resultado: Literal["POSITIVO", "PORTADOR", "NEGATIVO", "NO_EVALUABLE"]
     motivo: str | None = None
+    genes_evaluados: list[str] = Field(default_factory=list)
+    sin_resolver_por_vus: bool = False
 
 
 class GenNoEvaluable(Esquema):
