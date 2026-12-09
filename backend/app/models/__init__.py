@@ -22,6 +22,7 @@ from app.models.logistica import (
 from app.models.notificacion import AuditoriaAcceso, ChatbotMensaje, IntegracionLog, Notificacion
 from app.models.paciente import AccesoHistoria, DiagnosticoPresuntivo, Familiar, Paciente, PacienteSintoma
 from app.models.patologia import Patologia, PatologiaGen, PatologiaSintomaSecundario
+from app.models.reevaluacion import ReevaluacionVus
 from app.models.resultado import DatosCrudos, Resultado, ResultadoVariante
 from app.models.turno import CentroExtraccion, Turno
 from app.models.usuario import (
@@ -74,6 +75,7 @@ __all__ = [
     "ProfesionalEspecialidad",
     "ProfesionalMedico",
     "Provincia",
+    "ReevaluacionVus",
     "Resultado",
     "ResultadoVariante",
     "SnomedConcepto",

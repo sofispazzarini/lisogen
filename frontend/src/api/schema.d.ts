@@ -2065,6 +2065,8 @@ export interface components {
             paciente: components["schemas"]["PersonaResumen"];
             /** Patologias */
             patologias: string[];
+            /** Patologias Estudio */
+            patologias_estudio?: components["schemas"]["Opcion"][];
             tipo: components["schemas"]["TipoEstudio"];
             /** Tomado Por Mi */
             tomado_por_mi: boolean;
@@ -2165,17 +2167,26 @@ export interface components {
         EvaluacionPatologia: {
             /** Codigo */
             codigo: string | null;
+            /** Genes Evaluados */
+            genes_evaluados?: string[];
             /** Grupo Id */
             grupo_id: string | null;
             /** Motivo */
             motivo?: string | null;
             /** Nombre */
             nombre: string;
+            /** Patologia Id */
+            patologia_id?: number | null;
             /**
              * Resultado
              * @enum {string}
              */
             resultado: "POSITIVO" | "PORTADOR" | "NEGATIVO" | "NO_EVALUABLE";
+            /**
+             * Sin Resolver Por Vus
+             * @default false
+             */
+            sin_resolver_por_vus: boolean;
         };
         /** EvaluacionSecundaria */
         EvaluacionSecundaria: {
@@ -2897,6 +2908,8 @@ export interface components {
             fases?: {
                 [key: string]: "CIS" | "TRANS";
             };
+            /** Patologias Sin Resolver Por Vus */
+            patologias_sin_resolver_por_vus?: number[];
             /** Variantes */
             variantes?: components["schemas"]["VarianteEntrada"][];
         };

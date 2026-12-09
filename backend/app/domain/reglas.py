@@ -280,6 +280,30 @@ def tipo_resultado(clasificaciones: Iterable[ClasifVariante]) -> TipoResultado:
 
 
 # ---------------------------------------------------------------------------
+# Reevaluación anual por VUS (punto 11)
+# ---------------------------------------------------------------------------
+
+
+def fecha_reevaluacion_vus(confirmado_at: datetime) -> datetime:
+    """12 meses calendario desde la confirmación del resultado en hora Argentina (29/02 → 28/02)."""
+    if confirmado_at.tzinfo is None:
+        raise ErrorNegocio("FECHA_INVALIDA", "La fecha de confirmación debe incluir zona horaria.")
+    local = confirmado_at.astimezone(TZ_AR)
+    fecha_destino = sumar_meses(local.date(), 12)
+    return datetime.combine(fecha_destino, local.time(), tzinfo=TZ_AR).astimezone(UTC)
+
+
+def puede_quedar_sin_resolver_por_vus(
+    resultado_patologia: str, clasificaciones_bio: Iterable[ClasifVariante]
+) -> bool:
+    """Sólo una patología no resuelta (ni POSITIVO ni NO_EVALUABLE) con al menos una VUS según el
+    Bioinformático puede marcarse explícitamente como sin resolver por VUS."""
+    if resultado_patologia in ("POSITIVO", "NO_EVALUABLE"):
+        return False
+    return ClasifVariante.SIGNIFICADO_INCIERTO in set(clasificaciones_bio)
+
+
+# ---------------------------------------------------------------------------
 # Cupón: DISPONIBLE → ASIGNADO_MEDICO → ASIGNADO_PACIENTE → USADO (uso único)
 # ---------------------------------------------------------------------------
 

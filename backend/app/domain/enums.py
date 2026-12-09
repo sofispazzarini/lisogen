@@ -169,6 +169,12 @@ class EstadoMail(StrEnum):
     HISTORICO = "HISTORICO"
 
 
+class EstadoReevaluacionVus(StrEnum):
+    PENDIENTE = "PENDIENTE"
+    ENCOLADA = "ENCOLADA"
+    CANCELADA = "CANCELADA"
+
+
 class CanalNotif(StrEnum):
     APP = "APP"
     MAIL = "MAIL"

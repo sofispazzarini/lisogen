@@ -1316,6 +1316,13 @@
             "title": "Patologias",
             "type": "array"
           },
+          "patologias_estudio": {
+            "items": {
+              "$ref": "#/components/schemas/Opcion"
+            },
+            "title": "Patologias Estudio",
+            "type": "array"
+          },
           "tipo": {
             "$ref": "#/components/schemas/TipoEstudio"
           },
@@ -1657,6 +1664,13 @@
             ],
             "title": "Codigo"
           },
+          "genes_evaluados": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genes Evaluados",
+            "type": "array"
+          },
           "grupo_id": {
             "anyOf": [
               {
@@ -1683,6 +1697,17 @@
             "title": "Nombre",
             "type": "string"
           },
+          "patologia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patologia Id"
+          },
           "resultado": {
             "enum": [
               "POSITIVO",
@@ -1692,6 +1717,11 @@
             ],
             "title": "Resultado",
             "type": "string"
+          },
+          "sin_resolver_por_vus": {
+            "default": false,
+            "title": "Sin Resolver Por Vus",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3770,6 +3800,14 @@
             },
             "title": "Fases",
             "type": "object"
+          },
+          "patologias_sin_resolver_por_vus": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Patologias Sin Resolver Por Vus",
+            "type": "array"
           },
           "variantes": {
             "items": {

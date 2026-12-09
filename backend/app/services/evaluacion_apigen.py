@@ -1,11 +1,14 @@
 """Prepara una evaluación sin inferir copias ni fase que no fueron registradas."""
 
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.errores import ErrorNegocio
+from app.domain.reglas import puede_quedar_sin_resolver_por_vus
 from app.integrations.apigen_api import ApigenNoDisponible
 from app.integrations.ports import BioinformaticaPort
 from app.models import Estudio, EstudioPatologia, Patologia
@@ -80,7 +83,16 @@ async def evaluar(
     genes_solicitados: set[str],
     genes_secundarios: set[str],
     variantes: list[VarianteResultado],
+    patologias_sin_resolver_por_vus: Collection[int] = (),
 ) -> ResultadoDetallado:
+    marcadas_vus = set(patologias_sin_resolver_por_vus)
+    patologia_ids = {p.id for p in patologias}
+    if not marcadas_vus <= patologia_ids:
+        raise ErrorNegocio(
+            "PATOLOGIA_NO_ESTUDIADA",
+            "Alguna patología marcada sin resolver por VUS no forma parte del Estudio.",
+        )
+
     detalle = ResultadoDetallado(
         formato="POR_PATOLOGIA" if patologias else "LOCAL",
         variantes=variantes,
@@ -95,33 +107,50 @@ async def evaluar(
     for patologia in patologias:
         codigo, grupo = patologia.apigen_codigo, patologia.apigen_grupo_id
         evaluacion = EvaluacionPatologia(
-            nombre=patologia.nombre, codigo=codigo, grupo_id=grupo, resultado="NO_EVALUABLE"
+            patologia_id=patologia.id,
+            nombre=patologia.nombre,
+            codigo=codigo,
+            grupo_id=grupo,
+            resultado="NO_EVALUABLE",
         )
         detalle.patologias.append(evaluacion)
+        encontradas: list[VarianteResultado] = []
         if codigo is None:
             evaluacion.motivo = "Patología sin vincular a Apigen."
-            continue
-        genes = {g.upper() for g in await catalogo.genes_por_patologia(codigo=codigo, grupo_id=grupo)}
-        genes_principales.update(genes)
-        if grupo is None:
-            codigos_base.append(codigo)
-        evaluables = genes & genes_solicitados
-        if not evaluables:
-            evaluacion.motivo = "El estudio no tiene genes evaluables para esta patología."
-            continue
-        encontradas = [v for gen in sorted(evaluables) for v in por_gen[gen]]
-        if not encontradas:
-            evaluacion.resultado = "NEGATIVO"
-            continue
-        if any(v.clasificacion_apigen == "patogenica" for v in encontradas) and grupo not in herencias:
-            herencias[grupo] = await catalogo.herencias_patologias(grupo_id=grupo)
-        pedido = _pedido(encontradas, herencias.get(grupo, {}).get(codigo))
-        if pedido.motivo:
-            evaluacion.motivo = pedido.motivo
-            continue
-        evaluacion.resultado = await catalogo.resultado_diagnostico(
-            codigo=codigo, grupo_id=grupo, variantes=pedido.variantes
-        )
+        else:
+            genes = {g.upper() for g in await catalogo.genes_por_patologia(codigo=codigo, grupo_id=grupo)}
+            genes_principales.update(genes)
+            if grupo is None:
+                codigos_base.append(codigo)
+            evaluables = genes & genes_solicitados
+            if not evaluables:
+                evaluacion.motivo = "El estudio no tiene genes evaluables para esta patología."
+            else:
+                evaluacion.genes_evaluados = sorted(evaluables)
+                encontradas = [v for gen in evaluacion.genes_evaluados for v in por_gen[gen]]
+                if not encontradas:
+                    evaluacion.resultado = "NEGATIVO"
+                else:
+                    if (
+                        any(v.clasificacion_apigen == "patogenica" for v in encontradas)
+                        and grupo not in herencias
+                    ):
+                        herencias[grupo] = await catalogo.herencias_patologias(grupo_id=grupo)
+                    pedido = _pedido(encontradas, herencias.get(grupo, {}).get(codigo))
+                    if pedido.motivo:
+                        evaluacion.motivo = pedido.motivo
+                    else:
+                        evaluacion.resultado = await catalogo.resultado_diagnostico(
+                            codigo=codigo, grupo_id=grupo, variantes=pedido.variantes
+                        )
+        if patologia.id in marcadas_vus:
+            clasificaciones_bio = [v.clasificacion for v in encontradas if not v.hallazgo_secundario]
+            if not puede_quedar_sin_resolver_por_vus(evaluacion.resultado, clasificaciones_bio):
+                raise ErrorNegocio(
+                    "PATOLOGIA_NO_ELEGIBLE_VUS",
+                    f"{patologia.nombre} no puede marcarse sin resolver por VUS.",
+                )
+            evaluacion.sin_resolver_por_vus = True
 
     if estudio.evalua_hallazgos_secundarios:
         detalle.secundarios = await _evaluar_secundarios(
