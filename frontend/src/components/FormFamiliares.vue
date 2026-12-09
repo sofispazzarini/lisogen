@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Esquemas } from '@/api/cliente'
+import { requiereLado } from '@/utils/familiares'
 
 type Familiar = Esquemas['FamiliarEntrada']
 type Parentesco = Esquemas['Parentesco']
@@ -11,9 +12,6 @@ const familiares = defineModel<Familiar[]>({ default: () => [] })
 
 const PARENTESCOS: Parentesco[] = ['PADRE', 'MADRE', 'HERMANO', 'HERMANA', 'HIJO', 'HIJA', 'ABUELO', 'ABUELA', 'TIO', 'TIA', 'PRIMO', 'PRIMA', 'OTRO']
 const etiqueta = (p: Parentesco) => (p === 'TIO' ? 'Tío' : p === 'TIA' ? 'Tía' : p.charAt(0) + p.slice(1).toLowerCase())
-/** La API de familiograma distingue lado materno y paterno sólo para estos parentescos. */
-const CON_LADO = new Set<Parentesco>(['ABUELO', 'ABUELA', 'TIO', 'TIA', 'PRIMO', 'PRIMA'])
-const requiereLado = (p: Parentesco) => CON_LADO.has(p)
 
 function cambiarParentesco(f: Familiar): void {
   if (!requiereLado(f.parentesco)) f.lado = null

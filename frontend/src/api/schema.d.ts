@@ -1070,6 +1070,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/medico/pacientes/{paciente_id}/familiares/{familiar_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quitar un familiar
+         * @description Quita un familiar cargado por error y genera de nuevo el Familiograma (S47).
+         */
+        delete: operations["quitar_familiar_medico_pacientes__paciente_id__familiares__familiar_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/medico/patologias": {
         parameters: {
             query?: never;
@@ -1618,6 +1638,17 @@ export interface components {
             /** Medico Id */
             medico_id: number;
         };
+        /**
+         * AutorizacionEntrada
+         * @description Cuerpo opcional de la Autorización (E17). Sólo con una decisión judicial pendiente.
+         */
+        AutorizacionEntrada: {
+            /**
+             * Porcentaje
+             * @description Cobertura que fija la decisión judicial, si es distinta de la del Presupuesto.
+             */
+            porcentaje?: number | string | null;
+        };
         /** Aviso */
         Aviso: {
             /** Asunto */
@@ -1849,6 +1880,23 @@ export interface components {
             respuesta: string | null;
             /** Tipo */
             tipo?: string | null;
+        };
+        /**
+         * CambioPacienteSalida
+         * @description Un cambio en la ficha o los familiares: quién, cuándo y qué. El alta se informa aparte.
+         */
+        CambioPacienteSalida: {
+            /** Accion */
+            accion: string;
+            /** Autor */
+            autor: string;
+            /** Detalle */
+            detalle: string | null;
+            /**
+             * Fecha
+             * Format: date-time
+             */
+            fecha: string;
         };
         /**
          * ClasifVariante
@@ -2218,6 +2266,8 @@ export interface components {
         FamiliarSalida: {
             /** Apellido */
             apellido: string | null;
+            /** Id */
+            id: number;
             lado: components["schemas"]["LadoFamiliar"] | null;
             /** Nombre */
             nombre: string;
@@ -2433,6 +2483,13 @@ export interface components {
             /** Sellado At */
             sellado_at: string | null;
         };
+        /** MedicoAltaSalida */
+        MedicoAltaSalida: {
+            /** Matricula */
+            matricula: string;
+            /** Nombre */
+            nombre: string;
+        };
         /** MedicoOpcion */
         MedicoOpcion: {
             /** Especialidades */
@@ -2645,12 +2702,20 @@ export interface components {
             /** Familiograma Url */
             familiograma_url: string | null;
             /**
+             * Fecha Alta
+             * Format: date-time
+             */
+            fecha_alta: string;
+            /**
              * Fecha Nacimiento
              * Format: date
              */
             fecha_nacimiento: string;
+            /** Historial */
+            historial: components["schemas"]["CambioPacienteSalida"][];
             /** Id */
             id: number;
+            medico_alta: components["schemas"]["MedicoAltaSalida"];
             /** Nombre */
             nombre: string;
             /** Nro Afiliado */
@@ -2831,6 +2896,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Cobertura Pct
+             * @description Cobertura del Presupuesto antes de la decisión judicial
+             */
+            cobertura_pct: string;
             /** Decision Judicial Url */
             decision_judicial_url: string | null;
             estado: components["schemas"]["EstadoReaut"];
@@ -3233,7 +3303,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutorizacionEntrada"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6796,6 +6870,38 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    quitar_familiar_medico_pacientes__paciente_id__familiares__familiar_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+                familiar_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

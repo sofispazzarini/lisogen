@@ -26,7 +26,7 @@ async function enviar(): Promise<void> {
 <template>
   <PantallaAuth
     titulo="Verificá que sos vos"
-    subtitulo="Ingresaste desde un equipo que no usaste antes. Te mandamos un código de 6 dígitos por mail; vence en 10 minutos."
+    subtitulo="Ingresaste desde un equipo o una red que no usaste antes. Te mandamos un código de 6 dígitos por mail; vence en 10 minutos."
   >
     <form class="formulario" @submit.prevent="enviar">
       <label class="campo">

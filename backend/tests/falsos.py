@@ -32,7 +32,10 @@ class CuponesFalla(CuponesMock):
     """Cupones que anda bien hasta que `operacion` recibe su llamada número `desde` (la primera es 1):
     desde ahí responde `error`, como si la API de Cupones rechazara el pedido."""
 
-    def __init__(self, operacion: str, error: ErrorCupones, desde: int = 1) -> None:
+    def __init__(
+        self, operacion: str, error: ErrorCupones, desde: int = 1, canjeado_en_la_api: bool = False
+    ) -> None:
+        self._canjeado = canjeado_en_la_api
         self._operacion = operacion
         self._error = error
         self._desde = desde
@@ -57,6 +60,9 @@ class CuponesFalla(CuponesMock):
 
     async def canjear(self, *, paciente_id: int, codigo: str) -> None:
         self._pasa("canjear")
+
+    async def fue_canjeado(self, *, codigo: str) -> bool:
+        return self._canjeado
 
 
 class ChatbotFalla(ChatbotMock):

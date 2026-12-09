@@ -123,6 +123,7 @@ class DiagnosticoSalida(Esquema):
 
 
 class FamiliarSalida(Esquema):
+    id: int
     parentesco: Parentesco
     nombre: str
     apellido: str | None
@@ -136,6 +137,20 @@ class AdvertenciaSalida(Esquema):
     mensaje: str
 
 
+class MedicoAltaSalida(Esquema):
+    nombre: str
+    matricula: str
+
+
+class CambioPacienteSalida(Esquema):
+    """Un cambio en la ficha o los familiares: quién, cuándo y qué. El alta se informa aparte."""
+
+    fecha: datetime
+    autor: str
+    accion: str
+    detalle: str | None
+
+
 class PacienteFicha(Esquema):
     id: int
     familia_codigo: str
@@ -146,6 +161,8 @@ class PacienteFicha(Esquema):
     telefono: str
     email_contacto: str
     es_menor_al_alta: bool
+    fecha_alta: datetime
+    medico_alta: MedicoAltaSalida
     obra_social: str | None
     nro_afiliado: str | None
     resumen_historia_clinica: str
@@ -157,6 +174,7 @@ class PacienteFicha(Esquema):
         description="image/svg+xml, o application/pdf si es anterior a la API"
     )
     familiograma_advertencias: list[AdvertenciaSalida]
+    historial: list[CambioPacienteSalida]
     estudios: list[EstudioResumen]
 
 
@@ -295,6 +313,18 @@ class RechazoEntrada(Esquema):
     motivo: str = Field(min_length=3, max_length=500)
 
 
+class AutorizacionEntrada(Esquema):
+    """Cuerpo opcional de la Autorización (E17). Sólo con una decisión judicial pendiente."""
+
+    porcentaje: Decimal | None = Field(
+        default=None,
+        gt=0,
+        le=100,
+        decimal_places=2,
+        description="Cobertura que fija la decisión judicial, si es distinta de la del Presupuesto.",
+    )
+
+
 class ReautorizacionSalida(Esquema):
     id: int
     estudio_id: int
@@ -302,6 +332,7 @@ class ReautorizacionSalida(Esquema):
     paciente: str
     estado: EstadoReaut
     created_at: datetime
+    cobertura_pct: Decimal = Field(description="Cobertura del Presupuesto antes de la decisión judicial")
     decision_judicial_url: str | None
 
 

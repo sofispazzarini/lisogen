@@ -8,7 +8,8 @@ import FormFamiliares from '@/components/FormFamiliares.vue'
 import PanelCdss from '@/components/PanelCdss.vue'
 import TablaEstudios from '@/components/TablaEstudios.vue'
 import { mensajeDeError, usarAccion, usarCarga } from '@/utils/composables'
-import { etiquetaParentesco, fecha, titulo } from '@/utils/formato'
+import { errorFamiliares } from '@/utils/familiares'
+import { etiquetaParentesco, fecha, fechaHora, titulo } from '@/utils/formato'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
@@ -64,13 +65,16 @@ onScopeDispose(() => {
 // E3: agregar familiares y regenerar el Familiograma
 const familiares = ref<Esquemas['FamiliarEntrada'][]>([])
 const familiograma = usarAccion()
+const errorFilas = ref<string | null>(null)
 async function cargarFamiliograma(): Promise<void> {
+  errorFilas.value = errorFamiliares(familiares.value)
+  if (errorFilas.value) return
   const r = await familiograma.ejecutar(
     () =>
       ok(
         api.POST('/medico/pacientes/{paciente_id}/familiograma', {
           params: { path: { paciente_id: pid.value } },
-          body: { familiares: familiares.value.filter((f) => f.nombre.trim()) },
+          body: { familiares: familiares.value },
         }),
       ),
     'Familiograma actualizado.',
@@ -79,6 +83,22 @@ async function cargarFamiliograma(): Promise<void> {
     familiares.value = []
     await recargar()
   }
+}
+
+// Quitar un familiar cargado por error (SUPUESTO S47): regenera el Familiograma sin él
+const quitando = usarAccion()
+async function quitarFamiliar(id: number, nombre: string): Promise<void> {
+  if (!window.confirm(`¿Quitar a ${nombre} de los familiares? Queda registrado en el historial.`)) return
+  const r = await quitando.ejecutar(
+    () =>
+      ok(
+        api.DELETE('/medico/pacientes/{paciente_id}/familiares/{familiar_id}', {
+          params: { path: { paciente_id: pid.value, familiar_id: id } },
+        }),
+      ),
+    'Familiar quitado.',
+  )
+  if (r) await recargar()
 }
 
 // Historial de la familia (SUPUESTO S41): unir al Paciente a la familia de otro con su número
@@ -121,6 +141,15 @@ async function solicitarReanalisis(): Promise<void> {
   )
   if (nuevo) await router.push(`/medico/estudios/${nuevo.id}`)
 }
+
+// Acciones del historial de la ficha: el backend manda el código y el detalle
+const ACCIONES_HISTORIAL: Record<string, string> = {
+  FAMILIARES_AGREGADOS: 'Agregó familiares',
+  FAMILIAR_ELIMINADO: 'Quitó un familiar',
+  FAMILIOGRAMA_REGENERADO: 'Regeneró el Familiograma',
+  FAMILIA_VINCULADA: 'Vinculó a otra familia',
+}
+const accionHistorial = (codigo: string): string => ACCIONES_HISTORIAL[codigo] ?? titulo(codigo)
 </script>
 
 <template>
@@ -154,6 +183,10 @@ async function solicitarReanalisis(): Promise<void> {
               </form>
               <Alerta v-if="accionFamilia.error.value" tipo="error">{{ accionFamilia.error.value }}</Alerta>
               <Alerta v-if="accionFamilia.exito.value" tipo="exito">{{ accionFamilia.exito.value }}</Alerta>
+              <div class="dato">
+                <dt>Alta</dt>
+                <dd>{{ fechaHora(ficha.fecha_alta) }} · {{ ficha.medico_alta.nombre }} (matrícula {{ ficha.medico_alta.matricula }})</dd>
+              </div>
               <div class="dato"><dt>Nacimiento</dt><dd>{{ fecha(ficha.fecha_nacimiento) }}<template v-if="ficha.es_menor_al_alta"> (menor de edad al alta)</template></dd></div>
               <div class="dato"><dt>Teléfono</dt><dd>{{ ficha.telefono }}</dd></div>
               <div class="dato"><dt>Mail de contacto</dt><dd>{{ ficha.email_contacto }}</dd></div>
@@ -190,10 +223,14 @@ async function solicitarReanalisis(): Promise<void> {
                 <strong>{{ etiquetaParentesco(f.parentesco, f.lado) }}</strong>: {{ [f.nombre, f.apellido].filter(Boolean).join(' ') }}
                 <span v-if="f.patologia_diagnosticada" class="suave"> · diagnóstico de {{ f.patologia_diagnosticada }}</span>
                 <span v-if="f.sintomas" class="suave"> · {{ f.sintomas }}</span>
+                <button class="boton boton--chico boton--peligro" type="button" :disabled="quitando.enCurso.value" @click="quitarFamiliar(f.id, f.nombre)">Quitar</button>
               </li>
             </ul>
             <p v-else class="suave">Sin familiares cargados.</p>
             <FormFamiliares v-model="familiares" :patologias="patologias ?? []" />
+            <Alerta v-if="quitando.error.value" tipo="error">{{ quitando.error.value }}</Alerta>
+            <Alerta v-if="quitando.exito.value" tipo="exito">{{ quitando.exito.value }}</Alerta>
+            <Alerta v-if="errorFilas" tipo="error">{{ errorFilas }}</Alerta>
             <Alerta v-if="familiograma.error.value" tipo="error">{{ familiograma.error.value }}</Alerta>
             <Alerta v-if="familiograma.exito.value" tipo="exito">{{ familiograma.exito.value }}</Alerta>
             <button v-if="familiares.length" class="boton" type="button" :disabled="familiograma.enCurso.value" @click="cargarFamiliograma">
@@ -203,6 +240,20 @@ async function solicitarReanalisis(): Promise<void> {
               Generar Familiograma de nuevo
             </button>
           </div>
+        </div>
+
+        <div class="tarjeta">
+          <h2>Historial de cambios</h2>
+          <p class="suave">Cambios en la ficha y en los familiares del Paciente: quién los hizo y cuándo.</p>
+          <ul class="lista-plana">
+            <li v-for="(c, i) in ficha.historial" :key="`cambio-${i}`">
+              <strong>{{ fechaHora(c.fecha) }}</strong> · {{ c.autor }}: {{ accionHistorial(c.accion) }}
+              <span v-if="c.detalle" class="suave"> · {{ c.detalle }}</span>
+            </li>
+            <li>
+              <strong>{{ fechaHora(ficha.fecha_alta) }}</strong> · {{ ficha.medico_alta.nombre }}: Alta del Paciente
+            </li>
+          </ul>
         </div>
 
         <div class="tarjeta">

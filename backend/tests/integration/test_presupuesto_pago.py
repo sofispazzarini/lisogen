@@ -2,6 +2,7 @@
 Obra Social, E10 reautorización y registro financiero."""
 
 from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import ConceptoMov, EstadoCupon, EstadoReaut, RolUsuario, ServicioExterno
+from app.integrations.mock import COBERTURAS
 from app.integrations.pdf import generar_pdf
 from app.integrations.ports import ErrorCupones, ErrorObraSocial
 from app.integrations.registro import Adaptadores
@@ -259,6 +261,35 @@ async def test_cupon_rechazado_por_la_api_no_cambia_el_precio(
     assert Decimal(pago["monto_usd"]) == Decimal("500.00")
 
 
+@pytest.mark.parametrize(
+    "error", [ErrorCupones("timeout", incierto=True), ErrorCupones("HTTP 409", status=409)]
+)
+async def test_canje_sin_respuesta_pero_aplicado_en_la_api_se_recupera(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    adaptadores: Adaptadores,
+    error: ErrorCupones,
+) -> None:
+    """S45: si la API canjeó pero LisoGen no recibió la respuesta, el descuento se aplica sin repetir."""
+    paciente = demo[RolUsuario.PACIENTE]
+    p = await _paciente_demo(session)
+    eid = (await flujos.alta_estudio(cliente, session, demo[RolUsuario.MEDICO_TRATANTE], p.id))["id"]
+    await flujos.emitir_presupuesto(cliente, demo[RolUsuario.ADMINISTRATIVO], eid)
+    cupon = await _cupon_para(cliente, demo, p.id, 50)
+    adaptadores.cupones = CuponesFalla("canjear", error, canjeado_en_la_api=True)
+    r = await cliente.post(
+        f"/paciente/estudios/{eid}/cupon", data={"codigo": cupon["codigo"]}, headers=headers(paciente)
+    )
+    assert r.status_code == 200, r.text
+    c = await session.get(Cupon, cupon["id"])
+    assert c is not None
+    await session.refresh(c)
+    assert c.estado == EstadoCupon.USADO
+    pago = await flujos.pagar(cliente, paciente, eid)
+    assert Decimal(pago["monto_usd"]) == Decimal("250.00")
+
+
 async def test_cupon_de_otro_paciente_no_vale(
     cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
 ) -> None:
@@ -382,6 +413,192 @@ async def test_rechazo_y_reautorizacion_con_decision_judicial(
     await session.refresh(sol)
     assert sol.estado == EstadoReaut.AUTORIZADA and sol.resuelto_at is not None
     assert await ok(await cliente.get("/administrativo/reautorizaciones", headers=headers(admin))) == []
+
+
+async def _presupuesto(cliente: httpx.AsyncClient, cuenta: Usuario, eid: int) -> dict[str, Any]:
+    r = await cliente.get(f"/paciente/estudios/{eid}/presupuesto", headers=headers(cuenta))
+    return dict(await ok(r))
+
+
+async def _rechazado_con_decision_judicial(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    codigo_os: str,
+) -> tuple[int, Usuario]:
+    """Estudio con Obra Social rechazado y con la decisión judicial ya presentada."""
+    medico, admin = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.ADMINISTRATIVO]
+    p, cuenta = await _paciente_con_os(session, medico, codigo_os)
+    eid = (await flujos.alta_estudio(cliente, session, medico, p.id))["id"]
+    await flujos.emitir_presupuesto(cliente, admin, eid)
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/rechazo", json={"motivo": "No cubre"}, headers=headers(admin)
+        )
+    )
+    pdf = generar_pdf("Sentencia", ["Se ordena a la Obra Social cubrir el Estudio genético."])
+    await ok(
+        await cliente.post(
+            f"/paciente/estudios/{eid}/reautorizacion",
+            files={"archivo": ("sentencia.pdf", pdf, "application/pdf")},
+            headers=headers(cuenta),
+        )
+    )
+    return eid, cuenta
+
+
+async def test_decision_judicial_de_60_a_100_autoriza_y_deja_el_saldo_en_cero(
+    cliente: httpx.AsyncClient,
+    session: AsyncSession,
+    demo: dict[RolUsuario, Usuario],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(COBERTURAS, "OSPACP", Decimal(60))
+    admin = demo[RolUsuario.ADMINISTRATIVO]
+    eid, cuenta = await _rechazado_con_decision_judicial(cliente, session, demo, "OSPACP")
+    antes = await _presupuesto(cliente, cuenta, eid)
+    assert antes["modalidad"] == "MIXTA" and Decimal(antes["cobertura_pct"]) == 60
+    assert Decimal(antes["monto_a_pagar_usd"]) == Decimal("200.00")
+
+    pendientes = await ok(await cliente.get("/administrativo/reautorizaciones", headers=headers(admin)))
+    assert Decimal(pendientes[0]["cobertura_pct"]) == 60  # lo que ve el Administrativo antes de cargar el %
+
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/autorizacion", json={"porcentaje": "100"}, headers=headers(admin)
+        )
+    )
+    assert await flujos.estado(cliente, admin, eid) == "AUTORIZADO"
+    despues = await _presupuesto(cliente, cuenta, eid)
+    assert despues["modalidad"] == "OBRA_SOCIAL" and Decimal(despues["cobertura_pct"]) == 100
+    assert Decimal(despues["monto_a_pagar_usd"]) == 0
+    assert Decimal(despues["monto_obra_social_usd"]) == Decimal("500.00")
+    mov = await session.scalar(select(MovimientoFinanciero).where(MovimientoFinanciero.estudio_id == eid))
+    assert mov is not None and mov.concepto == ConceptoMov.PAGO_OBRA_SOCIAL
+    assert mov.monto_usd == Decimal("500.00")
+    r = await cliente.post(f"/paciente/estudios/{eid}/pagar", headers=headers(cuenta))
+    assert r.status_code == 409  # sin saldo no hay nada que pagar
+
+
+async def test_decision_judicial_con_menor_cobertura_recalcula_el_saldo_a_pagar(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    admin = demo[RolUsuario.ADMINISTRATIVO]
+    eid, cuenta = await _rechazado_con_decision_judicial(cliente, session, demo, "IOMA")  # 100%
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/autorizacion", json={"porcentaje": "60"}, headers=headers(admin)
+        )
+    )
+    assert await flujos.estado(cliente, admin, eid) == "POR_PAGAR"
+    presupuesto = await ok(
+        await cliente.get(f"/paciente/estudios/{eid}/presupuesto", headers=headers(cuenta))
+    )
+    assert presupuesto["modalidad"] == "MIXTA" and Decimal(presupuesto["cobertura_pct"]) == 60
+    assert Decimal(presupuesto["monto_a_pagar_usd"]) == Decimal("200.00")
+    pago = await flujos.pagar(cliente, cuenta, eid)
+    assert Decimal(pago["monto_usd"]) == Decimal("200.00")
+    registro = await ok(await cliente.get("/administrativo/movimientos", headers=headers(admin)))
+    assert Decimal(registro["total_obras_sociales_usd"]) == Decimal("300.00")
+    assert Decimal(registro["total_pacientes_usd"]) == Decimal("200.00")
+
+
+async def test_decision_judicial_conserva_el_cupon_aplicado_antes_del_rechazo(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    medico, admin = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.ADMINISTRATIVO]
+    p, cuenta = await _paciente_con_os(session, medico, "MEDIFE")  # 70%: paga 150
+    eid = (await flujos.alta_estudio(cliente, session, medico, p.id))["id"]
+    await flujos.emitir_presupuesto(cliente, admin, eid)
+    cupon = await _cupon_para(cliente, demo, p.id, 10)
+    await ok(
+        await cliente.post(
+            f"/paciente/estudios/{eid}/cupon", data={"codigo": cupon["codigo"]}, headers=headers(cuenta)
+        )
+    )
+    assert Decimal((await _presupuesto(cliente, cuenta, eid))["monto_a_pagar_usd"]) == Decimal("135.00")
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/rechazo", json={"motivo": "No cubre"}, headers=headers(admin)
+        )
+    )
+    pdf = generar_pdf("Sentencia", ["Se ordena a la Obra Social cubrir el Estudio genético."])
+    await ok(
+        await cliente.post(
+            f"/paciente/estudios/{eid}/reautorizacion",
+            files={"archivo": ("sentencia.pdf", pdf, "application/pdf")},
+            headers=headers(cuenta),
+        )
+    )
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/autorizacion", json={"porcentaje": "60"}, headers=headers(admin)
+        )
+    )
+    presupuesto = await _presupuesto(cliente, cuenta, eid)
+    assert Decimal(presupuesto["cobertura_pct"]) == 60
+    assert Decimal(presupuesto["descuento_cupon_usd"]) == Decimal("20.00")  # 10% de 200
+    assert Decimal(presupuesto["monto_a_pagar_usd"]) == Decimal("180.00")
+    mov = await session.scalar(select(MovimientoFinanciero).where(MovimientoFinanciero.estudio_id == eid))
+    assert mov is not None and mov.monto_usd == Decimal("300.00")  # 500 - 180 - 20
+
+
+async def test_autorizar_sin_porcentaje_mantiene_la_cobertura_del_presupuesto(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    admin = demo[RolUsuario.ADMINISTRATIVO]
+    eid, cuenta = await _rechazado_con_decision_judicial(cliente, session, demo, "MEDIFE")  # 70%
+    await ok(await cliente.post(f"/administrativo/estudios/{eid}/autorizacion", headers=headers(admin)))
+    presupuesto = await ok(
+        await cliente.get(f"/paciente/estudios/{eid}/presupuesto", headers=headers(cuenta))
+    )
+    assert Decimal(presupuesto["cobertura_pct"]) == 70
+    assert Decimal(presupuesto["monto_a_pagar_usd"]) == Decimal("150.00")
+    assert await flujos.estado(cliente, admin, eid) == "POR_PAGAR"
+
+
+async def test_porcentaje_solo_con_decision_judicial_y_dentro_de_rango(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    medico, admin = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.ADMINISTRATIVO]
+    p, _ = await _paciente_con_os(session, medico, "MEDIFE")
+    eid = (await flujos.alta_estudio(cliente, session, medico, p.id))["id"]
+    await flujos.emitir_presupuesto(cliente, admin, eid)
+    # Sin decisión judicial la cobertura la fija la Obra Social, no el Administrativo
+    r = await cliente.post(
+        f"/administrativo/estudios/{eid}/autorizacion", json={"porcentaje": "100"}, headers=headers(admin)
+    )
+    assert r.status_code == 422 and r.json()["code"] == "PORCENTAJE_SIN_DECISION_JUDICIAL"
+    assert await flujos.estado(cliente, admin, eid) == "PENDIENTE_AUTORIZACION"
+    for invalido in ("0", "101", "-5"):
+        r = await cliente.post(
+            f"/administrativo/estudios/{eid}/autorizacion",
+            json={"porcentaje": invalido},
+            headers=headers(admin),
+        )
+        assert r.status_code == 422 and r.json()["code"] == "DATOS_INVALIDOS"
+
+
+async def test_decision_judicial_admite_hasta_5_mb(
+    cliente: httpx.AsyncClient, session: AsyncSession, demo: dict[RolUsuario, Usuario]
+) -> None:
+    medico, admin = demo[RolUsuario.MEDICO_TRATANTE], demo[RolUsuario.ADMINISTRATIVO]
+    p, cuenta = await _paciente_con_os(session, medico, "IOMA")
+    eid = (await flujos.alta_estudio(cliente, session, medico, p.id))["id"]
+    await flujos.emitir_presupuesto(cliente, admin, eid)
+    await ok(
+        await cliente.post(
+            f"/administrativo/estudios/{eid}/rechazo", json={"motivo": "No cubre"}, headers=headers(admin)
+        )
+    )
+    grande = b"%PDF-1.4\n" + b"0" * (5 * 1024 * 1024)
+    r = await cliente.post(
+        f"/paciente/estudios/{eid}/reautorizacion",
+        files={"archivo": ("sentencia.pdf", grande, "application/pdf")},
+        headers=headers(cuenta),
+    )
+    assert r.status_code == 422 and r.json()["code"] == "ARCHIVO_DEMASIADO_GRANDE"
+    assert "5 MB" in r.json()["message"]
 
 
 async def test_reautorizacion_solo_si_esta_rechazado(

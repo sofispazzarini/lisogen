@@ -28,6 +28,18 @@ class Ok(Esquema):
     ok: bool = True
 
 
+class ExtraccionEntrada(Esquema):
+    volumen_ml: Decimal = Field(gt=0, le=Decimal("99.99"), decimal_places=2, examples=["5.00"])
+    centro_id: int | None = Field(default=None, description="Si se manda, tiene que ser el Centro del Turno.")
+
+
+class ExtraccionSalida(Esquema):
+    muestra_id: int
+    nro_extraccion: int
+    estado_turno: str
+    creada: bool = Field(description="False si el Turno ya tenía la Muestra (aviso repetido).")
+
+
 class Opcion(Esquema):
     id: int
     nombre: str

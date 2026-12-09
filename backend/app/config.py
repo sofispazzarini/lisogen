@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     mercadopago_habilitado: bool = False
     mercadopago_access_token_prueba: str = ""
     mercadopago_webhook_secret: str = ""
+    extraccion_api_key: str = ""  # clave que usa el Centro de Extracción para avisar la Muestra (S46)
     mercadopago_retorno_web_url: str = ""
     mercadopago_email_comprador_prueba: str = ""
     mercadopago_ars_por_usd_fallback: Decimal = Field(
@@ -43,6 +44,7 @@ class Settings(BaseSettings):
     cupones_modo: Literal["mock", "api"] = "mock"
     cupones_api_url: str = "https://vekuhonbpqtzakqbcoph.supabase.co/functions/v1/cupones-api"
     cupones_api_key: str = ""
+    cupones_gerente_id: int | None = None  # el Gerente que la API tiene registrado para el grupo (S45)
 
     # Obras Sociales (API del módulo 6): la clave es del grupo; va en .env, nunca en el repositorio
     obras_sociales_modo: Literal["mock", "api"] = "mock"
@@ -100,7 +102,6 @@ class Settings(BaseSettings):
     verificar_dispositivo: bool = True
     rate_limit_intentos: int = 5
     rate_limit_ventana_seg: int = 300
-
 
     # Laboratorio Central: calle 62 N° 555, La Plata
     lab_central_lat: Decimal = Decimal("-34.919223")

@@ -20,7 +20,14 @@ from app.models.logistica import (
     SolicitudReextraccion,
 )
 from app.models.notificacion import AuditoriaAcceso, ChatbotMensaje, IntegracionLog, Notificacion
-from app.models.paciente import AccesoHistoria, DiagnosticoPresuntivo, Familiar, Paciente, PacienteSintoma
+from app.models.paciente import (
+    AccesoHistoria,
+    DiagnosticoPresuntivo,
+    Familiar,
+    HistorialPaciente,
+    Paciente,
+    PacienteSintoma,
+)
 from app.models.patologia import Patologia, PatologiaGen, PatologiaSintomaSecundario
 from app.models.reevaluacion import ReevaluacionVus
 from app.models.resultado import DatosCrudos, Resultado, ResultadoVariante
@@ -55,6 +62,7 @@ __all__ = [
     "Familiar",
     "Feriado",
     "Gen",
+    "HistorialPaciente",
     "IntegracionLog",
     "IntentoMercadoPago",
     "Lote",

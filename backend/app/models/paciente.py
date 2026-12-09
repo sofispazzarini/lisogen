@@ -78,3 +78,16 @@ class Familiar(Base):
     lado: Mapped[LadoFamiliar | None] = mapped_column(pg_enum(LadoFamiliar, "lado_familiar"))
     sintomas: Mapped[str | None]
     patologia_diagnosticada: Mapped[int | None] = mapped_column(Integer, ForeignKey("patologia.id"))
+
+
+class HistorialPaciente(Base):
+    """Cambio hecho en la ficha del Paciente o en sus familiares (migración 0016). El alta no se guarda
+    acá: sale de `Paciente.created_at` y `Paciente.medico_alta_id`."""
+
+    __tablename__ = "historial_paciente"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    paciente_id: Mapped[int] = mapped_column(ForeignKey("paciente.id", ondelete="CASCADE"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    accion: Mapped[str]
+    detalle: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

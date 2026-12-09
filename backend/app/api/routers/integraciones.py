@@ -1,5 +1,6 @@
 """Webhooks de servicios externos con autenticación por cada proveedor."""
 
+import hmac
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query
@@ -8,8 +9,8 @@ from app.api.deps import Sesion
 from app.config import get_settings
 from app.domain.errores import ErrorNegocio
 from app.integrations.mercadopago import es_orden_de_prueba, firma_valida
-from app.schemas.comun import Error, Ok
-from app.services import lotes, pagos_mercadopago
+from app.schemas.comun import Error, ExtraccionEntrada, ExtraccionSalida, Ok
+from app.services import extracciones, lotes, pagos_mercadopago
 
 router = APIRouter(prefix="/integraciones", tags=["integraciones"], responses={404: {"model": Error}})
 
@@ -47,3 +48,26 @@ async def mercadopago_orders(
         orden = await pagos_mercadopago.cliente_mp(settings).consultar_orden(orden_id)
         await pagos_mercadopago.conciliar(session, orden)
     return Ok()
+
+
+@router.post(
+    "/extraccion/turnos/{turno_id}",
+    response_model=ExtraccionSalida,
+    summary="El Centro de Extracción informa la Muestra tomada (Tomar Muestra)",
+    responses={401: {"model": Error}, 409: {"model": Error}},
+)
+async def centro_informa_extraccion(
+    turno_id: int,
+    datos: ExtraccionEntrada,
+    session: Sesion,
+    x_api_key: Annotated[str, Header()] = "",
+) -> ExtraccionSalida:
+    clave = get_settings().extraccion_api_key
+    if not clave or not hmac.compare_digest(x_api_key.encode(), clave.encode()):
+        raise ErrorNegocio("CLAVE_CENTRO_INVALIDA", "La clave del Centro de Extracción no es válida.", 401)
+    muestra, creada = await extracciones.informar_extraccion(
+        session, turno_id, datos.volumen_ml, datos.centro_id
+    )
+    return ExtraccionSalida(
+        muestra_id=muestra.id, nro_extraccion=muestra.nro_extraccion, estado_turno="REALIZADO", creada=creada
+    )

@@ -4,7 +4,8 @@ Cada paso se hace primero en la API de Cupones de Exoma Care (generar → asigna
 paciente → canjear) y recién después se refleja en la base de LisoGen: si la API rechaza, nada cambia acá.
 La API sólo entrega el código: el PDF con el QR lo arma LisoGen (`cupon_pdf`).
 SUPUESTOS: la API los vence a los 30 días (el Gerente no elige vencimiento); un Paciente sólo puede
-recibir un Cupón por grupo (409); hay un solo Gerente Médico por grupo (403)."""
+recibir un Cupón por grupo (409); hay un solo Gerente Médico por grupo (403, S45).
+Si el canje no tuvo respuesta se consulta el estado en la API antes de rechazar (S45)."""
 
 from datetime import timedelta
 
@@ -285,10 +286,20 @@ async def aplicar(
         p.cobertura_pct,
         descuento_cupon_pct=cupon.descuento_pct,
     )
+    api = ints.para_estudio(estudio.id).cupones
     try:
-        await ints.para_estudio(estudio.id).cupones.canjear(paciente_id=paciente.id, codigo=cupon.codigo)
+        await api.canjear(paciente_id=paciente.id, codigo=cupon.codigo)
     except ErrorCupones as e:
-        raise _rechazo(e) from e
+        # S45: sin respuesta (o 409) el canje pudo haberse aplicado: se consulta antes de rechazar, y si la
+        # API ya lo tiene usado se aplica el descuento acá sin repetir la escritura.
+        if not (e.incierto or e.status == 0 or e.status >= 500 or e.status == 409):
+            raise _rechazo(e) from e
+        try:
+            aplicado = await api.fue_canjeado(codigo=cupon.codigo)
+        except ErrorCupones:
+            raise _rechazo(e) from e
+        if not aplicado:
+            raise _rechazo(e) from e
     p.cupon_id, p.descuento_cupon_usd, p.monto_a_pagar_usd = (
         cupon.id,
         calculo.descuento_cupon_usd,

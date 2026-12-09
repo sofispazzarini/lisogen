@@ -20,6 +20,14 @@ class _Falso(BaseHTTPRequestHandler):
     def log_message(self, *args: object) -> None:
         pass
 
+    def do_GET(self) -> None:
+        PEDIDOS.append({"ruta": self.path, "cabeceras": dict(self.headers), "cuerpo": None})
+        datos = json.dumps(RESPUESTA["cuerpo"]).encode()
+        self.send_response(RESPUESTA["status"])
+        self.send_header("Content-Length", str(len(datos)))
+        self.end_headers()
+        self.wfile.write(datos)
+
     def do_POST(self) -> None:
         cuerpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         PEDIDOS.append({"ruta": self.path, "cabeceras": dict(self.headers), "cuerpo": cuerpo})
@@ -121,3 +129,19 @@ def test_exige_clave_y_https() -> None:
         CuponesApi(Settings(cupones_api_key=""))
     with pytest.raises(RuntimeError, match="https"):
         CuponesApi(Settings(cupones_api_key="ecg_x", cupones_api_url="http://x"))
+
+
+async def test_gerente_configurado_reemplaza_al_que_opera(servidor: str) -> None:
+    """S45: con CUPONES_GERENTE_ID todos los Gerentes de LisoGen operan como el del grupo."""
+    api = CuponesApi(Settings(cupones_api_key="ecg_clave-secreta", cupones_gerente_id=99))
+    api._base = servidor
+    await api.asignar_a_medico(gerente_id=7, medico_id=12, codigo="53399388")
+    assert PEDIDOS[0]["cuerpo"]["p_gerente_id"] == "99"
+
+
+async def test_fue_canjeado_consulta_sin_escribir(servidor: str) -> None:
+    RESPUESTA["cuerpo"] = {"items": [{"codigo_cupon": "AAAA1111"}, {"codigo_cupon": "53399388"}], "total": 2}
+    assert await _api(servidor).fue_canjeado(codigo="53399388") is True
+    assert PEDIDOS[0]["cuerpo"] is None and "estado=usado" in PEDIDOS[0]["ruta"]
+    RESPUESTA["cuerpo"] = {"items": [], "total": 0}
+    assert await _api(servidor).fue_canjeado(codigo="53399388") is False

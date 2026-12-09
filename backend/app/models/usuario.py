@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Integer, SmallInteger, func
-from sqlalchemy.dialects.postgresql import CITEXT, INET
+from sqlalchemy import ForeignKey, Integer, SmallInteger, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, INET
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.enums import RolUsuario
@@ -54,6 +54,8 @@ class DispositivoConfiable(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
     huella: Mapped[str]
     ultima_ip: Mapped[str | None] = mapped_column(INET)
+    # Redes (IPv4 /24, IPv6 /64) desde las que ya ingresó con código verificado (migración 0016)
+    redes: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}", default=list)
     ultimo_uso: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

@@ -12,6 +12,7 @@ from app.domain.errores import ErrorNegocio
 from app.models import Estudio, Usuario
 from app.schemas.comun import Error, EstudioDetalle, EstudioResumen, Ok
 from app.schemas.roles import (
+    AutorizacionEntrada,
     BuscarEntrada,
     LoteSalida,
     MuestraSalida,
@@ -75,10 +76,16 @@ async def emitir_presupuesto(estudio_id: int, admin: Admin, session: Sesion, int
 
 
 @router.post("/estudios/{estudio_id}/autorizacion", response_model=Ok, summary="Registrar Autorización (E17)")
-async def autorizar(estudio_id: int, admin: Admin, session: Sesion, ints: Ints) -> Ok:
-    await finanzas.registrar_autorizacion(
-        session, ints, admin, await obtener_estudio(session, estudio_id, para_actualizar=True)
-    )
+async def autorizar(
+    estudio_id: int,
+    admin: Admin,
+    session: Sesion,
+    ints: Ints,
+    datos: AutorizacionEntrada | None = None,
+) -> Ok:
+    """Con una decisión judicial pendiente, `porcentaje` fija la cobertura y se recalcula el saldo."""
+    estudio = await obtener_estudio(session, estudio_id, para_actualizar=True)
+    await finanzas.registrar_autorizacion(session, ints, admin, estudio, datos.porcentaje if datos else None)
     return Ok()
 
 

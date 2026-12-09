@@ -126,6 +126,7 @@ async def test_cupones_mock_devuelve_codigos_como_los_de_la_api() -> None:
     assert await api.asignar_a_medico(gerente_id=1, medico_id=2, codigo=cupones[0].codigo) is None
     assert await api.asignar_a_paciente(medico_id=2, paciente_id=3, codigo=cupones[0].codigo) is None
     assert await api.canjear(paciente_id=3, codigo=cupones[0].codigo) is None
+    assert await api.fue_canjeado(codigo=cupones[0].codigo) is False
 
 
 # --- Optimización de recorridos ---------------------------------------------------------------

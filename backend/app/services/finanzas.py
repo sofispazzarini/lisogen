@@ -222,20 +222,31 @@ def _exigir_pendiente(estudio: Estudio) -> None:
 
 
 async def registrar_autorizacion(
-    session: AsyncSession, ints: Integraciones, admin: Usuario, estudio: Estudio
+    session: AsyncSession,
+    ints: Integraciones,
+    admin: Usuario,
+    estudio: Estudio,
+    porcentaje: Decimal | None = None,
 ) -> None:
     """E17: Autorizado equivale a pagado; se registra el pago de la Obra Social.
     SUPUESTO S1: con cobertura parcial el Estudio queda POR_PAGAR por la diferencia.
     La Obra Social se simula en la API: primero se la autoriza ahí y recién después cambia el Estudio.
-    Si hay una demanda (reautorización), la API pide el porcentaje: es el del Presupuesto (S37)."""
+    Si hay una demanda (reautorización), la API pide el porcentaje: es el del Presupuesto (S37), salvo que
+    la decisión judicial fije otro: en ese caso el Administrativo lo carga y se recalcula el saldo (S44)."""
     _exigir_pendiente(estudio)
     p = await presupuesto_de(session, estudio)
     assert p.obra_social_id is not None
     con_demanda = await _reautorizacion_pendiente(session, estudio) is not None
+    if porcentaje is not None and not con_demanda:
+        raise ErrorNegocio(
+            "PORCENTAJE_SIN_DECISION_JUDICIAL",
+            "Sólo se puede fijar otro porcentaje de cobertura cuando hay una decisión judicial pendiente.",
+        )
+    nuevo = p.cobertura_pct if porcentaje is None else porcentaje
     sol = await _solicitud_de(session, ints, estudio, p)
     try:
         sol = await ints.para_estudio(estudio.id).obras_sociales.autorizar(
-            solicitud=sol, porcentaje=p.cobertura_pct if con_demanda else None
+            solicitud=sol, porcentaje=nuevo if con_demanda else None
         )
     except ErrorObraSocial as e:
         raise _rechazo_os(e) from e
@@ -248,6 +259,11 @@ async def registrar_autorizacion(
             registrado_por=admin.id,
         )
     )
+    motivo_autorizado = "Autorizado por la Obra Social"
+    if nuevo != p.cobertura_pct:
+        antes = p.cobertura_pct
+        await _recalcular_cobertura(session, p, nuevo)
+        motivo_autorizado = f"Autorizado por decisión judicial: cobertura de {antes}% a {p.cobertura_pct}%"
     monto_os = p.monto_base_usd - p.monto_a_pagar_usd - p.descuento_cupon_usd
     session.add(
         MovimientoFinanciero(
@@ -264,10 +280,24 @@ async def registrar_autorizacion(
             estudio,
             EstadoEstudio.POR_PAGAR,
             admin,
-            "Autorización parcial: resta pagar la diferencia",
+            f"{motivo_autorizado}. Resta pagar la diferencia",
         )
     else:
-        await transicionar(session, estudio, EstadoEstudio.AUTORIZADO, admin, "Autorizado por la Obra Social")
+        await transicionar(session, estudio, EstadoEstudio.AUTORIZADO, admin, motivo_autorizado)
+
+
+async def _recalcular_cobertura(session: AsyncSession, p: Presupuesto, porcentaje: Decimal) -> None:
+    """La decisión judicial fijó otra cobertura: se recalcula el saldo del Paciente. Si ya había aplicado un
+    Cupón (E9 se puede aplicar con el Estudio Pendiente de Autorización) se conserva su descuento, calculado
+    sobre el nuevo saldo."""
+    cupon = await session.get(Cupon, p.cupon_id) if p.cupon_id else None
+    calculo = calcular_presupuesto(
+        p.cantidad_genes, True, porcentaje, descuento_cupon_pct=cupon.descuento_pct if cupon else None
+    )
+    p.modalidad = calculo.modalidad
+    p.cobertura_pct = calculo.cobertura_pct
+    p.descuento_cupon_usd = calculo.descuento_cupon_usd
+    p.monto_a_pagar_usd = calculo.monto_a_pagar_usd
 
 
 async def registrar_rechazo(
@@ -375,9 +405,7 @@ async def pagar(session: AsyncSession, usuario: Usuario, estudio: Estudio) -> Pa
 async def intento_mp_pendiente(session: AsyncSession, presupuesto_id: int) -> IntentoMercadoPago | None:
     return await session.scalar(
         select(IntentoMercadoPago)
-        .where(
-            IntentoMercadoPago.presupuesto_id == presupuesto_id, IntentoMercadoPago.estado == "pendiente"
-        )
+        .where(IntentoMercadoPago.presupuesto_id == presupuesto_id, IntentoMercadoPago.estado == "pendiente")
         .execution_options(populate_existing=True)
     )
 
@@ -477,9 +505,10 @@ async def reautorizaciones_pendientes(
 ) -> list[ReautorizacionSalida]:
     """E17/E18 tras E10: solicitudes con decisión judicial que el Administrativo tiene que resolver."""
     filas = await session.execute(
-        select(SolicitudReautorizacion, Estudio, Paciente)
+        select(SolicitudReautorizacion, Estudio, Paciente, Presupuesto.cobertura_pct)
         .join(Estudio, Estudio.id == SolicitudReautorizacion.estudio_id)
         .join(Paciente, Paciente.id == Estudio.paciente_id)
+        .join(Presupuesto, Presupuesto.estudio_id == Estudio.id)
         .where(SolicitudReautorizacion.estado == EstadoReaut.PENDIENTE)
         .order_by(SolicitudReautorizacion.created_at)
     )
@@ -491,7 +520,8 @@ async def reautorizaciones_pendientes(
             paciente=p.nombre_completo,
             estado=sol.estado,
             created_at=sol.created_at,
+            cobertura_pct=cobertura,
             decision_judicial_url=await url_archivo(session, ints, sol.decision_judicial),
         )
-        for sol, e, p in filas
+        for sol, e, p, cobertura in filas
     ]

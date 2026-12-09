@@ -48,8 +48,11 @@ TRANSICIONES: Final[dict[tuple[E, E], Regla]] = {
     (E.TURNO_SACADO, E.PAGADO): _r(R.PACIENTE, SISTEMA, escenario="E12/E11"),
     (E.TURNO_SACADO, E.AUTORIZADO): _r(R.PACIENTE, SISTEMA, escenario="E12/E11"),
     (E.TURNO_SACADO, E.POR_PAGAR): _r(SISTEMA, escenario="E11"),  # 5 inasistencias
-    # Tomar Muestra (Centro de Extracción; endpoint pendiente, ver DECISIONES C6)
+    # Tomar Muestra (aviso del Centro de Extracción, ver DECISIONES S46)
     (E.TURNO_SACADO, E.LISTO_PARA_RETIRAR): _r(SISTEMA, escenario="Tomar Muestra"),
+    # Aviso tardío: el cierre ya había marcado la inasistencia y el Estudio volvió a PAGADO/AUTORIZADO
+    (E.PAGADO, E.LISTO_PARA_RETIRAR): _r(SISTEMA, escenario="Tomar Muestra (aviso tardío)"),
+    (E.AUTORIZADO, E.LISTO_PARA_RETIRAR): _r(SISTEMA, escenario="Tomar Muestra (aviso tardío)"),
     # Logística (E24, E25, E20)
     (E.LISTO_PARA_RETIRAR, E.EN_CAMINO_LAB_CENTRAL): _r(R.TRANSPORTISTA, escenario="E24"),
     (E.EN_CAMINO_LAB_CENTRAL, E.EN_LAB_CENTRAL): _r(R.TRANSPORTISTA, escenario="E25"),

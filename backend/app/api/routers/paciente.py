@@ -53,7 +53,8 @@ router = APIRouter(
 )
 PacienteU = Annotated[Usuario, Depends(requiere_rol(RolUsuario.PACIENTE))]
 
-MAX_PDF_BYTES = 10 * 1024 * 1024
+MAX_PDF_BYTES = 10 * 1024 * 1024  # PDF del Cupón (S22)
+MAX_DECISION_JUDICIAL_BYTES = 5 * 1024 * 1024  # límite de la API de Obras Sociales para la demanda
 
 
 async def _paciente(session: Sesion, usuario: Usuario) -> Paciente:
@@ -63,10 +64,12 @@ async def _paciente(session: Sesion, usuario: Usuario) -> Paciente:
     return p
 
 
-async def _leer_pdf(archivo: UploadFile) -> bytes:
-    contenido = await archivo.read(MAX_PDF_BYTES + 1)
-    if len(contenido) > MAX_PDF_BYTES:
-        raise ErrorNegocio("ARCHIVO_DEMASIADO_GRANDE", "El PDF no puede superar los 10 MB.")
+async def _leer_pdf(archivo: UploadFile, max_bytes: int = MAX_PDF_BYTES) -> bytes:
+    contenido = await archivo.read(max_bytes + 1)
+    if len(contenido) > max_bytes:
+        raise ErrorNegocio(
+            "ARCHIVO_DEMASIADO_GRANDE", f"El PDF no puede superar los {max_bytes // (1024 * 1024)} MB."
+        )
     return contenido
 
 
@@ -191,7 +194,7 @@ async def reautorizacion(
     archivo: Annotated[UploadFile, File(description="PDF de la decisión judicial")],
 ) -> Ok:
     estudio = await estudio_del_paciente(session, usuario, estudio_id)
-    contenido = await _leer_pdf(archivo)
+    contenido = await _leer_pdf(archivo, MAX_DECISION_JUDICIAL_BYTES)
     await finanzas.solicitar_reautorizacion(
         session, ints, usuario, estudio, "decision-judicial.pdf", contenido
     )
