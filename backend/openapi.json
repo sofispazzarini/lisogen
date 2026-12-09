@@ -128,6 +128,30 @@
         "title": "AsignarCuponesEntrada",
         "type": "object"
       },
+      "AutorizacionEntrada": {
+        "description": "Cuerpo opcional de la Autorización (E17). Sólo con una decisión judicial pendiente.",
+        "properties": {
+          "porcentaje": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cobertura que fija la decisión judicial, si es distinta de la del Presupuesto.",
+            "title": "Porcentaje"
+          }
+        },
+        "title": "AutorizacionEntrada",
+        "type": "object"
+      },
       "Aviso": {
         "properties": {
           "asunto": {
@@ -245,6 +269,43 @@
           }
         },
         "title": "BuscarEntrada",
+        "type": "object"
+      },
+      "CambioPacienteSalida": {
+        "description": "Un cambio en la ficha o los familiares: quién, cuándo y qué. El alta se informa aparte.",
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "autor": {
+            "title": "Autor",
+            "type": "string"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "fecha": {
+            "format": "date-time",
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fecha",
+          "autor",
+          "accion",
+          "detalle"
+        ],
+        "title": "CambioPacienteSalida",
         "type": "object"
       },
       "CambioPasswordEntrada": {
@@ -1767,6 +1828,72 @@
         "title": "EvaluacionSecundaria",
         "type": "object"
       },
+      "ExtraccionEntrada": {
+        "properties": {
+          "centro_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se manda, tiene que ser el Centro del Turno.",
+            "title": "Centro Id"
+          },
+          "volumen_ml": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 99.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "examples": [
+              "5.00"
+            ],
+            "title": "Volumen Ml"
+          }
+        },
+        "required": [
+          "volumen_ml"
+        ],
+        "title": "ExtraccionEntrada",
+        "type": "object"
+      },
+      "ExtraccionSalida": {
+        "properties": {
+          "creada": {
+            "description": "False si el Turno ya tenía la Muestra (aviso repetido).",
+            "title": "Creada",
+            "type": "boolean"
+          },
+          "estado_turno": {
+            "title": "Estado Turno",
+            "type": "string"
+          },
+          "muestra_id": {
+            "title": "Muestra Id",
+            "type": "integer"
+          },
+          "nro_extraccion": {
+            "title": "Nro Extraccion",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "muestra_id",
+          "nro_extraccion",
+          "estado_turno",
+          "creada"
+        ],
+        "title": "ExtraccionSalida",
+        "type": "object"
+      },
       "FamiliarEntrada": {
         "properties": {
           "apellido": {
@@ -1840,6 +1967,10 @@
             ],
             "title": "Apellido"
           },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
           "lado": {
             "anyOf": [
               {
@@ -1881,6 +2012,7 @@
           }
         },
         "required": [
+          "id",
           "parentesco",
           "nombre",
           "apellido",
@@ -2487,6 +2619,24 @@
         "title": "LoteSalida",
         "type": "object"
       },
+      "MedicoAltaSalida": {
+        "properties": {
+          "matricula": {
+            "title": "Matricula",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "matricula"
+        ],
+        "title": "MedicoAltaSalida",
+        "type": "object"
+      },
       "MedicoOpcion": {
         "properties": {
           "especialidades": {
@@ -3020,14 +3170,29 @@
             ],
             "title": "Familiograma Url"
           },
+          "fecha_alta": {
+            "format": "date-time",
+            "title": "Fecha Alta",
+            "type": "string"
+          },
           "fecha_nacimiento": {
             "format": "date",
             "title": "Fecha Nacimiento",
             "type": "string"
           },
+          "historial": {
+            "items": {
+              "$ref": "#/components/schemas/CambioPacienteSalida"
+            },
+            "title": "Historial",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "medico_alta": {
+            "$ref": "#/components/schemas/MedicoAltaSalida"
           },
           "nombre": {
             "title": "Nombre",
@@ -3081,6 +3246,8 @@
           "telefono",
           "email_contacto",
           "es_menor_al_alta",
+          "fecha_alta",
+          "medico_alta",
           "obra_social",
           "nro_afiliado",
           "resumen_historia_clinica",
@@ -3090,6 +3257,7 @@
           "familiograma_url",
           "familiograma_mime",
           "familiograma_advertencias",
+          "historial",
           "estudios"
         ],
         "title": "PacienteFicha",
@@ -3566,6 +3734,11 @@
       },
       "ReautorizacionSalida": {
         "properties": {
+          "cobertura_pct": {
+            "description": "Cobertura del Presupuesto antes de la decisión judicial",
+            "title": "Cobertura Pct",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3609,6 +3782,7 @@
           "paciente",
           "estado",
           "created_at",
+          "cobertura_pct",
           "decision_judicial_url"
         ],
         "title": "ReautorizacionSalida",
@@ -4564,6 +4738,7 @@
     },
     "/administrativo/estudios/{estudio_id}/autorizacion": {
       "post": {
+        "description": "Con una decisión judicial pendiente, `porcentaje` fija la cobertura y se recalcula el saldo.",
         "operationId": "autorizar_administrativo_estudios__estudio_id__autorizacion_post",
         "parameters": [
           {
@@ -4576,6 +4751,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutorizacionEntrada"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -7706,6 +7898,98 @@
         ]
       }
     },
+    "/integraciones/extraccion/turnos/{turno_id}": {
+      "post": {
+        "operationId": "centro_informa_extraccion_integraciones_extraccion_turnos__turno_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turno_id",
+            "required": true,
+            "schema": {
+              "title": "Turno Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtraccionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraccionSalida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "El Centro de Extracción informa la Muestra tomada (Tomar Muestra)",
+        "tags": [
+          "integraciones"
+        ]
+      }
+    },
     "/integraciones/fedex/lotes/{lote_id}/{token}": {
       "post": {
         "operationId": "fedex_confirma_retiro_integraciones_fedex_lotes__lote_id___token__post",
@@ -9292,6 +9576,93 @@
           }
         ],
         "summary": "Vincular a una familia",
+        "tags": [
+          "medico"
+        ]
+      }
+    },
+    "/medico/pacientes/{paciente_id}/familiares/{familiar_id}": {
+      "delete": {
+        "description": "Quita un familiar cargado por error y genera de nuevo el Familiograma (S47).",
+        "operationId": "quitar_familiar_medico_pacientes__paciente_id__familiares__familiar_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paciente_id",
+            "required": true,
+            "schema": {
+              "title": "Paciente Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "familiar_id",
+            "required": true,
+            "schema": {
+              "title": "Familiar Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quitar un familiar",
         "tags": [
           "medico"
         ]
