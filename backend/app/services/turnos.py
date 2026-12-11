@@ -130,7 +130,7 @@ def _documentos(
             f"Centro de Extracción: {centro.nombre} - {centro.direccion}",
             f"Turno: {cuando} (hora Argentina)",
             "",
-            "Muestra: sangre entera en tubo con EDTA, volumen mínimo 2 ml.",
+            "Muestra: sangre entera en tubo con EDTA.",
             "Presentá esta orden, tu DNI y el consentimiento informado firmado.",
         ],
     )

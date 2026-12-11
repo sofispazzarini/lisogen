@@ -16,6 +16,7 @@ from app.integrations.registro import Integraciones
 from app.models import DatosCrudos, Estudio, Lote, Muestra, SolicitudReextraccion, Usuario
 from app.services.comun import ahora, guardar_archivo
 from app.services.estudios import notificar_bioinformaticos, obtener_estudio
+from app.services.muestras import registrar_cambio_estado
 from app.services.transiciones import transicionar, volver_a_habilitante
 
 
@@ -30,6 +31,15 @@ async def _muestra_en_corea(session: AsyncSession, estudio: Estudio) -> Muestra:
     if muestra is None:
         raise Conflicto("ESTUDIO_SIN_MUESTRA_EN_COREA", "El Estudio no tiene una Muestra en Corea.")
     return muestra
+
+
+async def _lote_recibido_en_corea(session: AsyncSession, muestra: Muestra) -> None:
+    """SUPUESTOS S20 y S45: el Lote pasa a RECIBIDO con la primera noticia de Corea sobre una de sus
+    Muestras: datos crudos o un pedido de nueva extracción (mala calidad, ADN desnaturalizado)."""
+    if muestra.lote_id:
+        lote = await session.get(Lote, muestra.lote_id)
+        if lote is not None and lote.estado == EstadoLote.EN_VIAJE_COREA:
+            lote.estado, lote.recibido_at = EstadoLote.RECIBIDO, ahora()
 
 
 async def cargar_datos_crudos(
@@ -58,11 +68,11 @@ async def cargar_datos_crudos(
     session.add(
         DatosCrudos(estudio_id=estudio.id, muestra_id=muestra.id, archivo_id=archivo.id, cargado_por=admin.id)
     )
+    registrar_cambio_estado(
+        session, muestra.id, muestra.estado, EstadoMuestra.PROCESADA, usuario_id=admin.id, momento=ahora()
+    )
     muestra.estado = EstadoMuestra.PROCESADA
-    if muestra.lote_id:
-        lote = await session.get(Lote, muestra.lote_id)
-        if lote is not None and lote.estado == EstadoLote.EN_VIAJE_COREA:
-            lote.estado, lote.recibido_at = EstadoLote.RECIBIDO, ahora()  # SUPUESTO S20
+    await _lote_recibido_en_corea(session, muestra)
     await transicionar(
         session, estudio, EstadoEstudio.EN_ANALISIS_BIOINFORMATICA, admin, "Datos crudos recibidos de Corea"
     )
@@ -97,7 +107,11 @@ async def solicitar_reextraccion(
     estado_muestra, texto = _MOTIVOS_REEXTRACCION[motivo]
     estudio = await obtener_estudio(session, estudio_id, para_actualizar=True)
     muestra = await _muestra_en_corea(session, estudio)
+    registrar_cambio_estado(
+        session, muestra.id, muestra.estado, estado_muestra, usuario_id=admin.id, momento=ahora()
+    )
     muestra.estado = estado_muestra
+    await _lote_recibido_en_corea(session, muestra)  # si Corea informa el problema, es que recibió el Lote
     session.add(
         SolicitudReextraccion(
             estudio_id=estudio.id,

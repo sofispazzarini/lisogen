@@ -32,6 +32,7 @@ from app.models import (
 from app.schemas.roles import LlegadaSalida, LoteSalida
 from app.services.comun import ahora, feriados, guardar_archivo, notificar, siguiente_codigo, url_archivo
 from app.services.logistica import hoy, orden_de
+from app.services.muestras import registrar_cambio_estado
 from app.services.transiciones import transicionar
 
 
@@ -157,6 +158,9 @@ async def confirmar_llegada(
         estudios[m.id] = estudio
         if not volumen_suficiente(m.volumen_ml):  # entra igual: sólo queda el aviso (SUPUESTO S42)
             volumen_bajo.append(estudio.codigo)
+        registrar_cambio_estado(
+            session, m.id, m.estado, EstadoMuestra.EN_LAB_CENTRAL, usuario_id=usuario.id, momento=momento
+        )
         m.estado = EstadoMuestra.EN_LAB_CENTRAL
         await transicionar(
             session,
@@ -176,6 +180,10 @@ async def confirmar_llegada(
         for grupo in armar_lotes(cantidad, actual.incluye_urgente, para_lote):
             lote = actual if grupo.continua_actual else await _lote_en_formacion(session)
             for mid in grupo.muestras:
+                registrar_cambio_estado(
+                    session, mid, por_id[mid].estado, EstadoMuestra.EN_LOTE,
+                    usuario_id=usuario.id, momento=momento,
+                )
                 por_id[mid].lote_id, por_id[mid].estado = lote.id, EstadoMuestra.EN_LOTE
             lote.incluye_urgente = lote.incluye_urgente or grupo.incluye_urgente
             await session.flush()
@@ -267,6 +275,10 @@ async def registrar_retiro(session: AsyncSession, lote_id: int) -> None:
     for m in await session.scalars(
         select(Muestra).where(Muestra.lote_id == lote.id, Muestra.estado == EstadoMuestra.EN_LOTE)
     ):
+        registrar_cambio_estado(
+            session, m.id, m.estado, EstadoMuestra.EN_VIAJE_COREA,
+            usuario_id=None, momento=lote.fedex_confirmado_at,
+        )
         m.estado = EstadoMuestra.EN_VIAJE_COREA
         estudio = await session.get(Estudio, m.estudio_id)
         assert estudio is not None
