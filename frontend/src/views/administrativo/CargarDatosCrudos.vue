@@ -53,7 +53,7 @@ async function cargar(id: number, codigo: string): Promise<void> {
           </template>
         </TablaEstudios>
       </Estado>
-      <p class="suave">Si el ADN llegó desnaturalizado, no cargues datos crudos: <RouterLink to="/administrativo/reextracciones">solicitá una nueva extracción</RouterLink>.</p>
+      <p class="suave">Si Corea informa ADN desnaturalizado o mala calidad, no cargues datos crudos: <RouterLink to="/administrativo/reextracciones">solicitá una nueva extracción</RouterLink>.</p>
     </div>
   </section>
 </template>
