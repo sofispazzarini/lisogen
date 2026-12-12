@@ -262,6 +262,14 @@ USUARIOS_EXTRA: Final = [
 ]
 
 
+# Seed de grabación (`python -m app.seed grabacion`): un usuario por rol del personal y ningún Paciente,
+# para filmar un único Estudio de punta a punta. El Médico Tratante da de alta al Paciente en el video.
+USUARIOS_GRABACION: Final = [d for d in USUARIOS if d.rol != RolUsuario.PACIENTE]
+
+# Casilla real para el Paciente de la grabación: los mails salen por la API de Notificaciones.
+EMAIL_PACIENTE_GRABACION: Final = "notificacionesgrupo03@gmail.com"
+
+
 @dataclass(frozen=True)
 class PacienteDemo:
     dni: str

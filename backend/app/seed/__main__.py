@@ -1,12 +1,22 @@
-"""`python -m app.seed`: vacía la base y recarga los datos de ejemplo."""
+"""`python -m app.seed`: vacía la base y recarga los datos de ejemplo.
+
+`python -m app.seed grabacion`: vacía la base y carga sólo catálogos y un usuario por rol del personal, sin
+Pacientes ni Estudios, para grabar el recorrido de un único Estudio desde el alta del Paciente."""
 
 import asyncio
+import sys
 
 from app.config import get_settings
 from app.db import get_engine, get_sessionmaker
 from app.integrations.registro import Adaptadores, Integraciones
-from app.seed.cargar import cargar, vaciar
-from app.seed.datos import PASSWORD_DEMO, USUARIOS, USUARIOS_EXTRA
+from app.seed.cargar import cargar, cargar_grabacion, vaciar
+from app.seed.datos import (
+    EMAIL_PACIENTE_GRABACION,
+    PASSWORD_DEMO,
+    USUARIOS,
+    USUARIOS_EXTRA,
+    USUARIOS_GRABACION,
+)
 from app.seed.estudios import cargar_estudios
 
 
@@ -31,5 +41,21 @@ async def main() -> None:
         print(f"  {u.rol.value:<16} {u.email}")
 
 
+async def grabacion() -> None:
+    async with get_sessionmaker()() as session, session.begin():
+        await vaciar(session)
+        await cargar_grabacion(session)
+    await get_engine().dispose()
+    print(f"Seed de grabación cargado, sin Pacientes ni Estudios. Usuarios (contraseña {PASSWORD_DEMO}):")
+    for u in USUARIOS_GRABACION:
+        print(f"  {u.rol.value:<16} {u.email}")
+    print(f"Dá de alta al Paciente desde el Médico Tratante con el mail {EMAIL_PACIENTE_GRABACION}.")
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    if sys.argv[1:] == ["grabacion"]:
+        asyncio.run(grabacion())
+    elif sys.argv[1:]:
+        sys.exit("Uso: python -m app.seed [grabacion]")
+    else:
+        asyncio.run(main())

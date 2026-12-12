@@ -58,6 +58,16 @@ Contraseña de todos: `Demo-2026!`. La primera vez que ingresás desde un navega
 | EST-…-000005 | Jorge Medina (Obra Social Federal) | ASMD | Pendiente de Autorización |
 | EST-…-000006 | Paula Sosa (particular) | Fabry | Listo para Retirar en Caballito (Orden del Día de hoy, si es hábil) |
 
+### Seed de grabación (`make seed-grabacion`)
+
+Vacía la base y carga sólo catálogos y un usuario por rol del personal (Médico Tratante, Administrativo, Transportista, Bioinformático y Gerente Médico, con la contraseña demo). No hay Pacientes ni Estudios: sirve para grabar el recorrido de un único Estudio desde el principio.
+
+1. El Médico Tratante da de alta al Paciente con el mail `notificacionesgrupo03@gmail.com` y crea el Estudio.
+2. Con `MAIL_MODO=api`, las credenciales y los avisos del Paciente llegan a esa casilla por la API de Notificaciones.
+3. El resto de los roles sigue el mismo Estudio hasta el resultado.
+
+La Orden del Día del Transportista se genera sólo en días hábiles.
+
 ### Tareas programadas
 
 Corren dentro de la API con APScheduler (hora Argentina). Para la demo se pueden disparar a mano con `make job TAREA=<nombre>`.

@@ -8,6 +8,7 @@ from app.domain.enums import RolUsuario
 from app.models import (
     CentroExtraccion,
     DiagnosticoPresuntivo,
+    Estudio,
     Feriado,
     Gen,
     ObraSocial,
@@ -22,7 +23,7 @@ from app.models import (
     Usuario,
 )
 from app.seed import datos
-from app.seed.cargar import cargar, vaciar
+from app.seed.cargar import cargar, cargar_grabacion, vaciar
 
 
 async def _contar(session: AsyncSession, modelo: type) -> int:
@@ -45,6 +46,24 @@ async def test_seed_carga_catalogos_y_usuarios(session: AsyncSession) -> None:
     assert roles == set(RolUsuario)
     assert await _contar(session, ProfesionalMedico) == 3  # médico, médico 2 y gerente
     assert await _contar(session, Transportista) == 1
+
+
+async def test_seed_grabacion_sin_pacientes_ni_estudios(session: AsyncSession) -> None:
+    await vaciar(session)
+    await cargar(session)  # parte de una base con datos de ejemplo: la grabación tiene que vaciarla
+    await vaciar(session)
+    await cargar_grabacion(session)
+    assert await _contar(session, Patologia) == 5
+    assert await _contar(session, CentroExtraccion) == 12
+    assert await _contar(session, Paciente) == 0
+    assert await _contar(session, Estudio) == 0
+    roles = list(await session.scalars(select(Usuario.rol)))
+    assert sorted(roles) == sorted(set(RolUsuario) - {RolUsuario.PACIENTE})
+    assert await _contar(session, Transportista) == 1
+    libre = await session.scalar(select(Usuario).where(Usuario.email == datos.EMAIL_PACIENTE_GRABACION))
+    assert libre is None  # el Médico da de alta al Paciente con esa casilla en la grabación
+    for u in await session.scalars(select(Usuario)):
+        assert security.verificar_password(datos.PASSWORD_DEMO, u.password_hash)
 
 
 async def test_seed_es_recargable(session: AsyncSession) -> None:
