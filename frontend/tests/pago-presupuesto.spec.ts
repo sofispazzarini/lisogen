@@ -101,3 +101,125 @@ it('explica el rechazo y permite probar efectivo sin registrar otro pago', async
   expect(fetchFalso.mock.calls).toHaveLength(llamadas)
   vista.unmount()
 })
+
+it('abre Mercado Pago en una pestaña nueva y verifica el pago automáticamente al volver', async () => {
+  const checkoutUrl = 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=prueba-123'
+  let pagado = false
+  let verificaciones = 0
+  const ventanaFalsa = {
+    opener: window as Window | null,
+    closed: false,
+    location: { href: '' },
+    close: vi.fn(),
+  }
+  const openSpy = vi.spyOn(window, 'open').mockReturnValue(ventanaFalsa as unknown as Window)
+
+  fetchFalso.mockImplementation(async (request) => {
+    const req = request as Request
+    const ruta = new URL(req.url).pathname
+    if (ruta.endsWith('/mercadopago') && req.method === 'POST') {
+      return respuesta(200, {
+        estado: 'pendiente',
+        intento_referencia: 'ref-nueva-pestana',
+        checkout_url: checkoutUrl,
+      })
+    }
+    if (ruta.endsWith('/mercadopago/verificar') && req.method === 'POST') {
+      verificaciones++
+      pagado = true
+      return respuesta(200, { estado: 'acreditado', intento_referencia: 'ref-nueva-pestana' })
+    }
+    if (ruta.endsWith('/mercadopago')) {
+      return respuesta(200, {
+        estado: 'disponible',
+        cotizacion_token: 'cotizacion-prueba',
+        cotizacion: {
+          monto_usd: '500.00', monto_ars: '750000.00', ars_por_usd: '1500.00', fuente: 'oficial', fecha: null,
+        },
+      })
+    }
+    if (ruta.endsWith('/cupones')) return respuesta(200, [])
+    return respuesta(200, {
+      estado: pagado ? 'PAGADO' : 'POR_PAGAR',
+      presupuesto: {
+        cantidad_genes: 1, monto_base_usd: '500.00', monto_a_pagar_usd: '500.00', modalidad: 'PARTICULAR', pagado,
+      },
+    })
+  })
+
+  try {
+    const vista = mount(Pagar, { props: { id: '3' }, global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const botonMp = vista.findAll('button').find((b) => b.text().includes('con Mercado Pago'))!
+    await botonMp.trigger('click')
+    await flushPromises()
+
+    expect(openSpy).toHaveBeenCalledWith('', '_blank')
+    expect(ventanaFalsa.opener).toBeNull()
+    expect(ventanaFalsa.location.href).toBe(checkoutUrl)
+    expect(ventanaFalsa.close).not.toHaveBeenCalled()
+
+    const linkRetomar = vista.findAll('a.boton').find((a) => a.text() === 'Retomar checkout')!
+    expect(linkRetomar.attributes('href')).toBe(checkoutUrl)
+    expect(linkRetomar.attributes('target')).toBe('_blank')
+    expect(linkRetomar.attributes('rel')).toBe('noopener noreferrer')
+
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+
+    expect(verificaciones).toBe(1)
+    expect(vista.text()).toContain('Pago de prueba acreditado por Mercado Pago.')
+    expect(vista.text()).toContain('El Presupuesto ya está pagado.')
+    vista.unmount()
+  } finally {
+    openSpy.mockRestore()
+  }
+})
+
+it('cierra la pestaña auxiliar si falla la creación de la orden en Mercado Pago', async () => {
+  const ventanaFalsa = {
+    opener: window as Window | null,
+    closed: false,
+    location: { href: '' },
+    close: vi.fn(),
+  }
+  const openSpy = vi.spyOn(window, 'open').mockReturnValue(ventanaFalsa as unknown as Window)
+
+  fetchFalso.mockImplementation(async (request) => {
+    const req = request as Request
+    const ruta = new URL(req.url).pathname
+    if (ruta.endsWith('/mercadopago') && req.method === 'POST') {
+      return respuesta(502, { message: 'Error al conectar con Mercado Pago' })
+    }
+    if (ruta.endsWith('/mercadopago')) {
+      return respuesta(200, {
+        estado: 'disponible',
+        cotizacion_token: 'cotizacion-prueba',
+        cotizacion: {
+          monto_usd: '500.00', monto_ars: '750000.00', ars_por_usd: '1500.00', fuente: 'oficial', fecha: null,
+        },
+      })
+    }
+    if (ruta.endsWith('/cupones')) return respuesta(200, [])
+    return respuesta(200, {
+      estado: 'POR_PAGAR',
+      presupuesto: {
+        cantidad_genes: 1, monto_base_usd: '500.00', monto_a_pagar_usd: '500.00', modalidad: 'PARTICULAR',
+      },
+    })
+  })
+
+  try {
+    const vista = mount(Pagar, { props: { id: '3' }, global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const botonMp = vista.findAll('button').find((b) => b.text().includes('con Mercado Pago'))!
+    await botonMp.trigger('click')
+    await flushPromises()
+
+    expect(ventanaFalsa.close).toHaveBeenCalledTimes(1)
+    expect(vista.text()).toContain('Error al conectar con Mercado Pago')
+    vista.unmount()
+  } finally {
+    openSpy.mockRestore()
+  }
+})

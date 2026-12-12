@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, multipart, ok, sinSerializar } from '@/api/cliente'
 import Alerta from '@/components/Alerta.vue'
@@ -69,14 +69,18 @@ const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS
 
 async function iniciarMp(): Promise<void> {
   mensajeCancelacion.value = ''
+  const ventana = window.open('', '_blank')
+  if (ventana) ventana.opener = null
   const respuesta = await accionMp.ejecutar(() => ok(api.POST('/paciente/estudios/{estudio_id}/mercadopago', {
     ...path.value, body: { cotizacion_token: mp.datos.value?.cotizacion_token },
   })))
   if (respuesta?.checkout_url) {
     mp.datos.value = respuesta
-    window.location.assign(respuesta.checkout_url)
+    if (ventana && !ventana.closed) ventana.location.href = respuesta.checkout_url
+    else window.location.assign(respuesta.checkout_url)
     return
   }
+  ventana?.close()
   await mp.recargar()
   if (mp.datos.value?.estado === 'acreditado') await estudio.recargar()
 }
@@ -89,6 +93,22 @@ async function verificarMp(): Promise<void> {
     if (respuesta.estado === 'acreditado') await estudio.recargar()
   }
 }
+
+function alVolverFoco(): void {
+  if (document.visibilityState === 'hidden') return
+  if (!mpPendiente.value || accionMp.enCurso.value) return
+  void verificarMp()
+}
+
+onMounted(() => {
+  window.addEventListener('focus', alVolverFoco)
+  document.addEventListener('visibilitychange', alVolverFoco)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', alVolverFoco)
+  document.removeEventListener('visibilitychange', alVolverFoco)
+})
 
 async function cancelarMp(): Promise<void> {
   const intento = mp.datos.value?.intento_referencia
@@ -173,7 +193,13 @@ async function cancelarMp(): Promise<void> {
             <p v-if="mp.datos.value?.cotizacion">{{ pesos.format(Number(mp.datos.value.cotizacion.monto_ars)) }}</p>
             <div class="fila">
               <template v-if="!mp.datos.value?.cancelacion_rechazada">
-                <a v-if="mp.datos.value?.checkout_url" class="boton" :href="mp.datos.value.checkout_url">Retomar checkout</a>
+                <a
+                  v-if="mp.datos.value?.checkout_url"
+                  class="boton"
+                  :href="mp.datos.value.checkout_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Retomar checkout</a>
                 <button v-else class="boton" type="button" :disabled="accionMp.enCurso.value" @click="iniciarMp">Reintentar apertura</button>
               </template>
               <button class="boton" type="button" :disabled="accionMp.enCurso.value" @click="verificarMp">Verificar estado</button>
