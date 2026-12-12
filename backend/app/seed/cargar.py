@@ -78,12 +78,14 @@ async def _catalogos(session: AsyncSession) -> None:
     await session.flush()
 
 
-async def _usuarios(session: AsyncSession) -> dict[RolUsuario, Usuario]:
+async def _usuarios(
+    session: AsyncSession, lista: list[datos.UsuarioDemo] | None = None
+) -> dict[RolUsuario, Usuario]:
     password_hash = security.hashear_password(datos.PASSWORD_DEMO)
     especialidades = {e.nombre: e.id for e in await session.scalars(select(Especialidad))}
     provincias = {p.nombre: p.id for p in await session.scalars(select(Provincia))}
     usuarios: dict[RolUsuario, Usuario] = {}
-    for d in [*datos.USUARIOS, *datos.USUARIOS_EXTRA]:
+    for d in lista if lista is not None else [*datos.USUARIOS, *datos.USUARIOS_EXTRA]:
         u = Usuario(
             email=d.email,
             password_hash=password_hash,
@@ -146,3 +148,10 @@ async def cargar(session: AsyncSession) -> None:
     await _catalogos(session)
     usuarios = await _usuarios(session)
     await _paciente_demo(session, usuarios)
+
+
+async def cargar_grabacion(session: AsyncSession) -> None:
+    """Catálogos y un usuario por rol del personal, sin Pacientes ni Estudios: en la grabación el Médico
+    Tratante da de alta al Paciente y crea el Estudio, y el resto de los roles lo sigue hasta el resultado."""
+    await _catalogos(session)
+    await _usuarios(session, datos.USUARIOS_GRABACION)

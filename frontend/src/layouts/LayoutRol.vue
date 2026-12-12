@@ -95,7 +95,9 @@ function salir(): void {
       </header>
 
       <main class="contenido">
-        <RouterView />
+        <!-- La clave por path remonta la vista al pasar de /estudios/2 a /estudios/5: las vistas cargan
+             sus datos al montarse (usarCarga) y, reutilizadas, mostraban el registro anterior. -->
+        <RouterView :key="route.path" />
       </main>
 
       <footer class="pie">Grupo 03</footer>
