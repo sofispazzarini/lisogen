@@ -95,6 +95,11 @@ def meta(fecha_corte: date | None, f: Filtros, nivel: Any = None, **extra: Any) 
     return Meta(corte=fecha_corte, filtros={**asdict(f), **extra}, nivel=nivel)
 
 
+def _coma(x: Any, decimales: int = 1) -> str:
+    """Número para los textos de contexto, con coma decimal (es-AR). Los `valor` siguen siendo números."""
+    return f"{float(x):.{decimales}f}".replace(".", ",")
+
+
 def _contexto_anio(f: Filtros, base: str) -> str:
     return f"{base} · {f.anio}" if f.anio is not None else base
 
@@ -302,7 +307,7 @@ async def cuellos(
             titulo="Estado más lento",
             valor=mas_lento.get("etiqueta"),
             unidad="estado",
-            contexto=f"p90: {mas_lento['p90']} días" if mas_lento else None,
+            contexto=f"p90: {_coma(mas_lento['p90'])} días" if mas_lento else None,
         ),
         Kpi(
             id="mediana_por_pagar",
@@ -531,7 +536,7 @@ async def logistica(
             titulo="Centro con más reextracciones",
             valor=peor.get("centro"),
             unidad="centro",
-            contexto=f"{peor['reextracciones']} de {peor['estudios']} estudios ({peor['tasa']} %)"
+            contexto=f"{peor['reextracciones']} de {peor['estudios']} estudios ({_coma(peor['tasa'])} %)"
             if peor
             else None,
         ),
@@ -555,7 +560,8 @@ async def logistica(
             conn,
             f"""
             SELECT c.centro, c.provincia, c.lat, c.lng, count(f.codigo_estudio) AS estudios,
-                   coalesce(sum(f.reextraccion), 0) AS reextracciones
+                   coalesce(sum(f.reextraccion), 0) AS reextracciones,
+                   round(100.0 * sum(f.reextraccion) / nullif(count(f.codigo_estudio), 0), 1) AS tasa
             FROM dim_centro_extraccion c
             LEFT JOIN fact_estudio f ON f.centro_key = c.centro_key AND {alta}
             WHERE c.centro_key <> 0 AND c.lat IS NOT NULL AND c.lng IS NOT NULL

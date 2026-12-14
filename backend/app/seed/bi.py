@@ -1040,7 +1040,18 @@ async def cargar(session: AsyncSession) -> dict[str, Any]:
     # Trabados a propósito y los 3 con 5 inasistencias (pagan: particular o mixta).
     candidatos = [e for e in estudios if 50 <= (CORTE - e.alta).days <= 80 and e.rechazo is None]
     rng.shuffle(candidatos)
-    por_pagar = [e for e in candidatos if e.paciente.obra_social is None][:N_TRABADOS_POR_PAGAR]
+    # 2 de los trabados en POR_PAGAR tienen el Presupuesto emitido hace 95–110 días (deuda de más de 90 días):
+    # el alta es 1–2 días antes de la emisión, y el historial queda en POR_PAGAR desde ahí hasta el corte.
+    viejos = [
+        e
+        for e in estudios
+        if 96 <= (CORTE - e.alta).days <= 111 and e.rechazo is None and e.paciente.obra_social is None
+    ]
+    rng.shuffle(viejos)
+    assert len(viejos) >= 2, "no hay altas particulares de hace 96–111 días para la deuda de más de 90 días"
+    por_pagar = [e for e in candidatos if e.paciente.obra_social is None][
+        : N_TRABADOS_POR_PAGAR - 2
+    ] + viejos[:2]
     pendientes = [e for e in candidatos if e.paciente.obra_social is not None][:N_TRABADOS_PENDIENTE]
     for e in por_pagar:
         e.trabado = E.POR_PAGAR

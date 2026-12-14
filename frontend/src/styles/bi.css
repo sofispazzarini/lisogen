@@ -1,0 +1,120 @@
+/* Tablero de BI (/bi): Tailwind v4 + tema de shadcn-vue con la paleta de LisoGen.
+   Se importa sólo desde el layout del tablero (src/modules/bi/components/BiLayout.vue).
+
+   Para no tocar las pantallas existentes:
+   - Sin preflight (el reset global de Tailwind): sólo theme y utilities, en sus capas. base.css no está en
+     capas y sigue ganando en todo lo que define.
+   - source(none) + @source: Tailwind genera utilidades sólo para las clases del tablero y de los componentes
+     de shadcn, nunca para clases que ya existían en la app.
+   - Un reset mínimo con alcance (.bi-raiz y los [data-slot] de shadcn, que también cubren los popovers que
+     se montan en <body>). */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import 'tw-animate-css';
+
+@source '../modules/bi';
+@source '../components/ui';
+
+/* Oscuro con el mismo criterio que base.css (preferencia del sistema, no una clase .dark) */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Variables de shadcn mapeadas a las de LisoGen (base.css): siguen solas al modo oscuro. */
+:root {
+  --background: var(--color-fondo);
+  --foreground: var(--color-texto);
+  --card: var(--color-superficie);
+  --card-foreground: var(--color-texto);
+  --popover: var(--color-superficie);
+  --popover-foreground: var(--color-texto);
+  --primary: var(--color-primario);
+  --primary-foreground: var(--color-sobre-primario);
+  --secondary: var(--color-superficie-2);
+  --secondary-foreground: var(--color-texto);
+  --muted: var(--color-superficie-2);
+  --muted-foreground: var(--color-texto-suave);
+  --accent: var(--color-primario-suave);
+  --accent-foreground: var(--color-texto);
+  --destructive: var(--color-urgente);
+  --border: var(--color-borde);
+  --input: var(--color-borde);
+  --ring: var(--color-primario);
+  --radius: var(--radio-chico);
+
+  /* Gráficos. 1 = interno (Laboratorio, Logística, Bioinformática), 2 = externo (Paciente, OS, Corea) */
+  --chart-1: var(--color-primario);
+  --chart-2: #c2851c;
+  --chart-3: #2e6b3f;
+  --chart-4: #4e5b5f;
+  --chart-5: #8fb9b5;
+  --chart-alerta: var(--color-urgente);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chart-2: #e3a94a;
+    --chart-3: #7cc48f;
+    --chart-4: #9db0ae;
+    --chart-5: #3f7b77;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--fuente);
+  --font-serif: var(--fuente-titulos);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-alerta: var(--chart-alerta);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Reset mínimo, sólo dentro del tablero y de los componentes de shadcn */
+@layer base {
+  :where(.bi-raiz, .bi-raiz *, [data-slot], [data-slot] *),
+  :where(.bi-raiz, [data-slot]) ::before,
+  :where(.bi-raiz, [data-slot]) ::after {
+    box-sizing: border-box;
+    border: 0 solid var(--border);
+  }
+  :where([data-slot], [data-slot] *) {
+    margin: 0;
+    padding: 0;
+  }
+  :where(.bi-raiz, [data-slot]) :where(button, [role='button']) {
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  :where(.bi-raiz, [data-slot]) :where(ol, ul) {
+    list-style: none;
+  }
+  :where(.bi-raiz, [data-slot]) :where(table) {
+    border-collapse: collapse;
+  }
+}

@@ -169,6 +169,7 @@ class FilaMapa(BaseModel):
     lng: float
     estudios: int
     reextracciones: int
+    tasa: float | None
 
 
 class FilaReextraccion(BaseModel):

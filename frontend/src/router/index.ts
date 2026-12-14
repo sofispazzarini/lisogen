@@ -9,6 +9,8 @@ declare module 'vue-router' {
     publica?: boolean
     /** Título de una pantalla de detalle, para las migas de pan (grupo / sección / detalle) */
     titulo?: string
+    /** 'completo': la sección usa todo el ancho (tablero de BI) en vez de la columna de lectura */
+    ancho?: 'completo'
   }
 }
 
@@ -99,6 +101,23 @@ export const routes: RouteRecordRaw[] = [
     { path: '', name: 'gerente', component: v('gerente/Patologias') },
     { path: 'cdss', name: 'gerente-cdss', component: v('gerente/Cdss') },
     { path: 'cupones', name: 'gerente-cupones', component: v('gerente/Cupones') },
+  ]),
+
+  // Tablero de BI del Gerente Médico (lee el DW con /api/bi). Filtros y drill down en la query string.
+  seccion('/bi', 'GERENTE_MEDICO', [
+    {
+      path: '',
+      component: () => import('@/modules/bi/components/BiLayout.vue'),
+      meta: { ancho: 'completo' },
+      children: [
+        { path: '', name: 'bi', redirect: { name: 'bi-pulso' } },
+        { path: 'pulso', name: 'bi-pulso', component: () => import('@/modules/bi/pages/PulsoPage.vue'), meta: { titulo: 'Pulso' } },
+        { path: 'cuellos', name: 'bi-cuellos', component: () => import('@/modules/bi/pages/CuellosPage.vue'), meta: { titulo: 'Cuellos de botella' } },
+        { path: 'plata', name: 'bi-plata', component: () => import('@/modules/bi/pages/PlataPage.vue'), meta: { titulo: 'Plata' } },
+        { path: 'logistica', name: 'bi-logistica', component: () => import('@/modules/bi/pages/LogisticaPage.vue'), meta: { titulo: 'Logística y calidad' } },
+        { path: 'diagnostico', name: 'bi-diagnostico', component: () => import('@/modules/bi/pages/DiagnosticoPage.vue'), meta: { titulo: 'Diagnóstico' } },
+      ],
+    },
   ]),
 
   { path: '/:pathMatch(.*)*', redirect: '/' },

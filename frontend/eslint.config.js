@@ -16,4 +16,12 @@ export default defineConfigWithVueTs(
       'vue/multiline-html-element-content-newline': 'off',
     },
   },
+  {
+    // Componentes generados por shadcn-vue (npx shadcn-vue add): se mantienen como los genera la CLI
+    files: ['src/components/ui/**'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      'vue/require-default-prop': 'off',
+    },
+  },
 )

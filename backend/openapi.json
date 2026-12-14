@@ -2037,6 +2037,489 @@
         "title": "FamiliogramaEntrada",
         "type": "object"
       },
+      "FilaAbiertos": {
+        "properties": {
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "integer"
+          },
+          "etapa": {
+            "title": "Etapa",
+            "type": "string"
+          },
+          "mes": {
+            "title": "Mes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mes",
+          "etapa",
+          "cantidad"
+        ],
+        "title": "FilaAbiertos",
+        "type": "object"
+      },
+      "FilaCajaMes": {
+        "properties": {
+          "caja": {
+            "title": "Caja",
+            "type": "number"
+          },
+          "mes": {
+            "title": "Mes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mes",
+          "caja"
+        ],
+        "title": "FilaCajaMes",
+        "type": "object"
+      },
+      "FilaCajaPeriodo": {
+        "properties": {
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          },
+          "periodo": {
+            "title": "Periodo",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "periodo",
+          "tipo",
+          "monto"
+        ],
+        "title": "FilaCajaPeriodo",
+        "type": "object"
+      },
+      "FilaCuponesMedico": {
+        "properties": {
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "integer"
+          },
+          "medico": {
+            "title": "Medico",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          }
+        },
+        "required": [
+          "medico",
+          "cantidad",
+          "monto"
+        ],
+        "title": "FilaCuponesMedico",
+        "type": "object"
+      },
+      "FilaDerivacion": {
+        "properties": {
+          "estudios": {
+            "title": "Estudios",
+            "type": "integer"
+          },
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "etiqueta",
+          "estudios"
+        ],
+        "title": "FilaDerivacion",
+        "type": "object"
+      },
+      "FilaDeudaOS": {
+        "properties": {
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          },
+          "obra_social": {
+            "title": "Obra Social",
+            "type": "string"
+          },
+          "orden_tramo": {
+            "title": "Orden Tramo",
+            "type": "integer"
+          },
+          "tramo": {
+            "title": "Tramo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obra_social",
+          "tramo",
+          "orden_tramo",
+          "monto"
+        ],
+        "title": "FilaDeudaOS",
+        "type": "object"
+      },
+      "FilaDiasEstado": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "es_externo": {
+            "title": "Es Externo",
+            "type": "boolean"
+          },
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "mediana": {
+            "title": "Mediana",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "orden": {
+            "title": "Orden",
+            "type": "integer"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "number"
+          },
+          "responsable": {
+            "title": "Responsable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "etiqueta",
+          "responsable",
+          "es_externo",
+          "orden",
+          "n",
+          "mediana",
+          "p90"
+        ],
+        "title": "FilaDiasEstado",
+        "type": "object"
+      },
+      "FilaEstancado": {
+        "properties": {
+          "codigo_estudio": {
+            "title": "Codigo Estudio",
+            "type": "string"
+          },
+          "dias": {
+            "title": "Dias",
+            "type": "number"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "obra_social": {
+            "title": "Obra Social",
+            "type": "string"
+          },
+          "patologia": {
+            "title": "Patologia",
+            "type": "string"
+          },
+          "responsable": {
+            "title": "Responsable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo_estudio",
+          "estado",
+          "responsable",
+          "dias",
+          "obra_social",
+          "patologia"
+        ],
+        "title": "FilaEstancado",
+        "type": "object"
+      },
+      "FilaInasistencias": {
+        "properties": {
+          "centro": {
+            "title": "Centro",
+            "type": "string"
+          },
+          "inasistencias": {
+            "title": "Inasistencias",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "centro",
+          "inasistencias"
+        ],
+        "title": "FilaInasistencias",
+        "type": "object"
+      },
+      "FilaIngresos": {
+        "properties": {
+          "finalizados": {
+            "title": "Finalizados",
+            "type": "integer"
+          },
+          "ingresados": {
+            "title": "Ingresados",
+            "type": "integer"
+          },
+          "mes": {
+            "title": "Mes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mes",
+          "ingresados",
+          "finalizados"
+        ],
+        "title": "FilaIngresos",
+        "type": "object"
+      },
+      "FilaInternoExterno": {
+        "properties": {
+          "dias_externos": {
+            "title": "Dias Externos",
+            "type": "number"
+          },
+          "dias_internos": {
+            "title": "Dias Internos",
+            "type": "number"
+          },
+          "trimestre": {
+            "title": "Trimestre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trimestre",
+          "dias_internos",
+          "dias_externos"
+        ],
+        "title": "FilaInternoExterno",
+        "type": "object"
+      },
+      "FilaMapa": {
+        "properties": {
+          "centro": {
+            "title": "Centro",
+            "type": "string"
+          },
+          "estudios": {
+            "title": "Estudios",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "provincia": {
+            "title": "Provincia",
+            "type": "string"
+          },
+          "reextracciones": {
+            "title": "Reextracciones",
+            "type": "integer"
+          },
+          "tasa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa"
+          }
+        },
+        "required": [
+          "centro",
+          "provincia",
+          "lat",
+          "lng",
+          "estudios",
+          "reextracciones",
+          "tasa"
+        ],
+        "title": "FilaMapa",
+        "type": "object"
+      },
+      "FilaPositividad": {
+        "properties": {
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "finalizados": {
+            "title": "Finalizados",
+            "type": "integer"
+          },
+          "positivos": {
+            "title": "Positivos",
+            "type": "integer"
+          },
+          "tasa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa"
+          }
+        },
+        "required": [
+          "etiqueta",
+          "finalizados",
+          "positivos",
+          "tasa"
+        ],
+        "title": "FilaPositividad",
+        "type": "object"
+      },
+      "FilaRechazoOS": {
+        "properties": {
+          "estudios": {
+            "title": "Estudios",
+            "type": "integer"
+          },
+          "obra_social": {
+            "title": "Obra Social",
+            "type": "string"
+          },
+          "reautorizados": {
+            "title": "Reautorizados",
+            "type": "integer"
+          },
+          "rechazados": {
+            "title": "Rechazados",
+            "type": "integer"
+          },
+          "tasa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa"
+          }
+        },
+        "required": [
+          "obra_social",
+          "estudios",
+          "rechazados",
+          "reautorizados",
+          "tasa"
+        ],
+        "title": "FilaRechazoOS",
+        "type": "object"
+      },
+      "FilaReextraccion": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "estudios": {
+            "title": "Estudios",
+            "type": "integer"
+          },
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "reextracciones": {
+            "title": "Reextracciones",
+            "type": "integer"
+          },
+          "tasa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa"
+          }
+        },
+        "required": [
+          "clave",
+          "etiqueta",
+          "estudios",
+          "reextracciones",
+          "tasa"
+        ],
+        "title": "FilaReextraccion",
+        "type": "object"
+      },
+      "FilaSospecha": {
+        "properties": {
+          "finalizados": {
+            "title": "Finalizados",
+            "type": "integer"
+          },
+          "positivos": {
+            "title": "Positivos",
+            "type": "integer"
+          },
+          "tasa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa"
+          },
+          "tipo_sospecha": {
+            "title": "Tipo Sospecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo_sospecha",
+          "finalizados",
+          "positivos",
+          "tasa"
+        ],
+        "title": "FilaSospecha",
+        "type": "object"
+      },
       "GenEstudio": {
         "properties": {
           "origen": {
@@ -2432,6 +2915,58 @@
         "title": "InicioMercadoPago",
         "type": "object"
       },
+      "Kpi": {
+        "properties": {
+          "contexto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contexto"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "unidad": {
+            "title": "Unidad",
+            "type": "string"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "valor",
+          "unidad"
+        ],
+        "title": "Kpi",
+        "type": "object"
+      },
       "LadoFamiliar": {
         "description": "Rama de abuelos, tíos y primos (la API de familiograma usa códigos distintos para cada lado).",
         "enum": [
@@ -2696,6 +3231,62 @@
         "title": "MedicoSalida",
         "type": "object"
       },
+      "Meta": {
+        "properties": {
+          "corte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte"
+          },
+          "filtros": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Filtros",
+            "type": "object"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          }
+        },
+        "required": [
+          "corte",
+          "filtros"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
       "MiembroFamilia": {
         "description": "Un Paciente de la familia. Sin datos de contacto ni DNI. `paciente_id` sólo viene si el Médico\npuede abrir su ficha (lo dio de alta o tiene Estudios suyos).",
         "properties": {
@@ -2924,6 +3515,52 @@
           "nombre"
         ],
         "title": "Opcion",
+        "type": "object"
+      },
+      "OpcionObraSocial": {
+        "properties": {
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "etiqueta",
+          "tipo"
+        ],
+        "title": "OpcionObraSocial",
+        "type": "object"
+      },
+      "OpcionPatologia": {
+        "properties": {
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "grupo": {
+            "title": "Grupo",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "etiqueta",
+          "grupo"
+        ],
+        "title": "OpcionPatologia",
         "type": "object"
       },
       "OrdenDelDiaSalida": {
@@ -3947,6 +4584,158 @@
         "title": "RegistroFinanciero",
         "type": "object"
       },
+      "RespuestaCuellos": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesCuellos"
+          }
+        },
+        "required": [
+          "meta",
+          "kpis",
+          "series"
+        ],
+        "title": "RespuestaCuellos",
+        "type": "object"
+      },
+      "RespuestaDiagnostico": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesDiagnostico"
+          }
+        },
+        "required": [
+          "meta",
+          "kpis",
+          "series"
+        ],
+        "title": "RespuestaDiagnostico",
+        "type": "object"
+      },
+      "RespuestaFiltros": {
+        "properties": {
+          "anios": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Anios",
+            "type": "array"
+          },
+          "obras_sociales": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionObraSocial"
+            },
+            "title": "Obras Sociales",
+            "type": "array"
+          },
+          "patologias": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionPatologia"
+            },
+            "title": "Patologias",
+            "type": "array"
+          }
+        },
+        "required": [
+          "anios",
+          "patologias",
+          "obras_sociales"
+        ],
+        "title": "RespuestaFiltros",
+        "type": "object"
+      },
+      "RespuestaLogistica": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesLogistica"
+          }
+        },
+        "required": [
+          "meta",
+          "kpis",
+          "series"
+        ],
+        "title": "RespuestaLogistica",
+        "type": "object"
+      },
+      "RespuestaPlata": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesPlata"
+          }
+        },
+        "required": [
+          "meta",
+          "kpis",
+          "series"
+        ],
+        "title": "RespuestaPlata",
+        "type": "object"
+      },
+      "RespuestaPulso": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesPulso"
+          }
+        },
+        "required": [
+          "meta",
+          "kpis",
+          "series"
+        ],
+        "title": "RespuestaPulso",
+        "type": "object"
+      },
       "ResultadoEntrada": {
         "properties": {
           "aceptar_discrepancias": {
@@ -4092,6 +4881,174 @@
         ],
         "title": "RolUsuario",
         "type": "string"
+      },
+      "SeriesCuellos": {
+        "properties": {
+          "abiertos_por_mes": {
+            "items": {
+              "$ref": "#/components/schemas/FilaAbiertos"
+            },
+            "title": "Abiertos Por Mes",
+            "type": "array"
+          },
+          "dias_por_estado": {
+            "items": {
+              "$ref": "#/components/schemas/FilaDiasEstado"
+            },
+            "title": "Dias Por Estado",
+            "type": "array"
+          },
+          "estancados": {
+            "items": {
+              "$ref": "#/components/schemas/FilaEstancado"
+            },
+            "title": "Estancados",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dias_por_estado",
+          "abiertos_por_mes",
+          "estancados"
+        ],
+        "title": "SeriesCuellos",
+        "type": "object"
+      },
+      "SeriesDiagnostico": {
+        "properties": {
+          "derivaciones": {
+            "items": {
+              "$ref": "#/components/schemas/FilaDerivacion"
+            },
+            "title": "Derivaciones",
+            "type": "array"
+          },
+          "por_sospecha": {
+            "items": {
+              "$ref": "#/components/schemas/FilaSospecha"
+            },
+            "title": "Por Sospecha",
+            "type": "array"
+          },
+          "positividad": {
+            "items": {
+              "$ref": "#/components/schemas/FilaPositividad"
+            },
+            "title": "Positividad",
+            "type": "array"
+          }
+        },
+        "required": [
+          "positividad",
+          "por_sospecha",
+          "derivaciones"
+        ],
+        "title": "SeriesDiagnostico",
+        "type": "object"
+      },
+      "SeriesLogistica": {
+        "properties": {
+          "inasistencias_por_centro": {
+            "items": {
+              "$ref": "#/components/schemas/FilaInasistencias"
+            },
+            "title": "Inasistencias Por Centro",
+            "type": "array"
+          },
+          "mapa": {
+            "items": {
+              "$ref": "#/components/schemas/FilaMapa"
+            },
+            "title": "Mapa",
+            "type": "array"
+          },
+          "reextracciones": {
+            "items": {
+              "$ref": "#/components/schemas/FilaReextraccion"
+            },
+            "title": "Reextracciones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mapa",
+          "reextracciones",
+          "inasistencias_por_centro"
+        ],
+        "title": "SeriesLogistica",
+        "type": "object"
+      },
+      "SeriesPlata": {
+        "properties": {
+          "caja": {
+            "items": {
+              "$ref": "#/components/schemas/FilaCajaPeriodo"
+            },
+            "title": "Caja",
+            "type": "array"
+          },
+          "cupones_por_medico": {
+            "items": {
+              "$ref": "#/components/schemas/FilaCuponesMedico"
+            },
+            "title": "Cupones Por Medico",
+            "type": "array"
+          },
+          "deuda_por_os": {
+            "items": {
+              "$ref": "#/components/schemas/FilaDeudaOS"
+            },
+            "title": "Deuda Por Os",
+            "type": "array"
+          },
+          "rechazo_por_os": {
+            "items": {
+              "$ref": "#/components/schemas/FilaRechazoOS"
+            },
+            "title": "Rechazo Por Os",
+            "type": "array"
+          }
+        },
+        "required": [
+          "caja",
+          "deuda_por_os",
+          "rechazo_por_os",
+          "cupones_por_medico"
+        ],
+        "title": "SeriesPlata",
+        "type": "object"
+      },
+      "SeriesPulso": {
+        "properties": {
+          "caja_mensual": {
+            "items": {
+              "$ref": "#/components/schemas/FilaCajaMes"
+            },
+            "title": "Caja Mensual",
+            "type": "array"
+          },
+          "ingresos_finalizados": {
+            "items": {
+              "$ref": "#/components/schemas/FilaIngresos"
+            },
+            "title": "Ingresos Finalizados",
+            "type": "array"
+          },
+          "interno_externo": {
+            "items": {
+              "$ref": "#/components/schemas/FilaInternoExterno"
+            },
+            "title": "Interno Externo",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ingresos_finalizados",
+          "interno_externo",
+          "caja_mensual"
+        ],
+        "title": "SeriesPulso",
+        "type": "object"
       },
       "Slot": {
         "properties": {
@@ -5696,6 +6653,754 @@
         "summary": "Reautorizaciones pendientes (E10)",
         "tags": [
           "administrativo"
+        ]
+      }
+    },
+    "/api/bi/cuellos": {
+      "get": {
+        "operationId": "cuellos_api_bi_cuellos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nivel",
+            "required": false,
+            "schema": {
+              "default": "etapa",
+              "enum": [
+                "etapa",
+                "estado"
+              ],
+              "title": "Nivel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "etapa",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Etapa"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "patologia_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patologia Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "obra_social_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Social Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCuellos"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cuellos",
+        "tags": [
+          "bi"
+        ]
+      }
+    },
+    "/api/bi/diagnostico": {
+      "get": {
+        "operationId": "diagnostico_api_bi_diagnostico_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nivel_patologia",
+            "required": false,
+            "schema": {
+              "default": "grupo",
+              "enum": [
+                "grupo",
+                "patologia"
+              ],
+              "title": "Nivel Patologia",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nivel_medico",
+            "required": false,
+            "schema": {
+              "default": "especialidad",
+              "enum": [
+                "especialidad",
+                "medico"
+              ],
+              "title": "Nivel Medico",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "patologia_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patologia Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "obra_social_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Social Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDiagnostico"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Diagnostico",
+        "tags": [
+          "bi"
+        ]
+      }
+    },
+    "/api/bi/filtros": {
+      "get": {
+        "description": "Opciones de los selectores (sin la key 0, Sin dato).",
+        "operationId": "filtros_api_bi_filtros_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaFiltros"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Filtros",
+        "tags": [
+          "bi"
+        ]
+      }
+    },
+    "/api/bi/logistica": {
+      "get": {
+        "operationId": "logistica_api_bi_logistica_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nivel",
+            "required": false,
+            "schema": {
+              "default": "provincia",
+              "enum": [
+                "provincia",
+                "centro"
+              ],
+              "title": "Nivel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provincia",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provincia"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "patologia_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patologia Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "obra_social_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Social Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaLogistica"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logistica",
+        "tags": [
+          "bi"
+        ]
+      }
+    },
+    "/api/bi/plata": {
+      "get": {
+        "operationId": "plata_api_bi_plata_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nivel",
+            "required": false,
+            "schema": {
+              "default": "anio",
+              "enum": [
+                "anio",
+                "trimestre",
+                "mes"
+              ],
+              "title": "Nivel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anio_padre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio Padre"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trimestre_padre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trimestre Padre"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "patologia_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patologia Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "obra_social_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Social Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaPlata"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Plata",
+        "tags": [
+          "bi"
+        ]
+      }
+    },
+    "/api/bi/pulso": {
+      "get": {
+        "operationId": "pulso_api_bi_pulso_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "patologia_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patologia Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "obra_social_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Social Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaPulso"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pulso",
+        "tags": [
+          "bi"
         ]
       }
     },
