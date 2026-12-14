@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.domain.reglas import TZ_AR
-from app.etl import dim_fecha, dimensiones, estaticas, fact_paso_estado, fuente
+from app.etl import dim_fecha, dimensiones, estaticas, fact_estudio, fact_movimiento, fact_paso_estado, fuente
 from app.etl.db import get_dw_engine
 from app.etl.dimensiones import OBRA_SOCIAL_PARTICULAR_KEY
 from app.etl.estudio_base import ClavesEstudio, claves_por_estudio
@@ -60,6 +60,18 @@ async def imprimir_resumen(conn: AsyncConnection, claves: dict[int, ClavesEstudi
         )
     ).one()
     print(f"Pasos abiertos: {abiertos or 0} · reingresos: {reingresos or 0} · estancados: {estancados or 0}")
+    en_curso, finalizados, con_deuda, deuda = (
+        await conn.execute(
+            text(
+                "SELECT sum(en_curso), sum(finalizado), count(*) FILTER (WHERE deuda_actual > 0), "
+                "coalesce(sum(deuda_actual), 0) FROM fact_estudio"
+            )
+        )
+    ).one()
+    print(
+        f"Estudios en curso: {en_curso or 0} · finalizados: {finalizados or 0} · "
+        f"con deuda: {con_deuda} (USD {deuda})"
+    )
     sin_centro = sum(1 for c in claves.values() if c.centro_key == 0)
     particulares = sum(1 for c in claves.values() if c.obra_social_key == OBRA_SOCIAL_PARTICULAR_KEY)
     print(
@@ -80,11 +92,18 @@ async def main(corte: datetime) -> None:
             await estaticas.cargar(conn)
             mapas = await dimensiones.cargar(conn, datos, corte)
             claves = claves_por_estudio(datos, mapas)
-            esperado = await fact_paso_estado.cargar(conn, datos, claves, corte)
-            await validar(conn, esperado)
+            pasos, esperado = await fact_paso_estado.cargar(conn, datos, claves, corte)
+            await fact_estudio.cargar(conn, datos, claves, pasos, corte)
+            sin_pago = await fact_movimiento.cargar(conn, datos, claves, mapas)
+            await validar(conn, esperado, len(datos.estudios))
             await imprimir_resumen(conn, claves)
+            if sin_pago:
+                print(
+                    f"Aviso: {len(sin_pago)} PAGO_PACIENTE sin pago ligado "
+                    f"(movimiento_financiero.id): {sin_pago}"
+                )
     except ValidacionError as e:
-        print("ETL FALLÓ: validaciones de fact_paso_estado (se hizo rollback, el DW quedó como estaba)")
+        print("ETL FALLÓ: validaciones (se hizo rollback, el DW quedó como estaba)")
         for error in e.errores:
             print(f"  {error}")
         sys.exit(1)

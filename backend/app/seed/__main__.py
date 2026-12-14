@@ -1,5 +1,8 @@
 """`python -m app.seed`: vacía la base y recarga los datos de ejemplo.
 
+`python -m app.seed bi`: sólo en la base lisogen_bi, agrega ~600 Estudios con fechas escalonadas para el DW
+de BI (ver app/seed/bi.py).
+
 `python -m app.seed grabacion`: vacía la base y carga sólo catálogos y un usuario por rol del personal, sin
 Pacientes ni Estudios, para grabar el recorrido de un único Estudio desde el alta del Paciente."""
 
@@ -55,7 +58,11 @@ async def grabacion() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["grabacion"]:
         asyncio.run(grabacion())
+    elif sys.argv[1:] == ["bi"]:
+        from app.seed import bi
+
+        asyncio.run(bi.main())
     elif sys.argv[1:]:
-        sys.exit("Uso: python -m app.seed [grabacion]")
+        sys.exit("Uso: python -m app.seed [grabacion | bi]")
     else:
         asyncio.run(main())

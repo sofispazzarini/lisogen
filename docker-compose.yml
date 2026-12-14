@@ -46,6 +46,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-lisogen}:${POSTGRES_PASSWORD:-lisogen}@postgres:5432/${POSTGRES_DB:-lisogen}
       DW_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-lisogen}:${POSTGRES_PASSWORD:-lisogen}@postgres:5432/lisogen_dw
       BI_SALT: ${BI_SALT:-cambiar-sal-bi}
+      BI_FUENTE_URL: ${BI_FUENTE_URL:-}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       MINIO_ENDPOINT: minio:9000

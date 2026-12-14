@@ -35,6 +35,7 @@ ESTADOS = [
 ]
 
 ESTADO_KEY: dict[str, int] = {codigo: key for key, codigo, *_ in ESTADOS}
+ESTADO_EXTERNO: dict[int, bool] = {fila[0]: fila[5] for fila in ESTADOS}
 
 _faltantes = {e.value for e in EstadoEstudio} - ESTADO_KEY.keys()
 if _faltantes:
@@ -54,6 +55,7 @@ TIPOS_MOVIMIENTO = [
     (2, "Ingreso", "Pago paciente", "Simulado"),
     (3, "Ingreso", "Cobertura OS", "Obra social"),
     (4, "Descuento", "Descuento cupón", "Cupón"),
+    (5, "Pérdida", "Pérdida por inasistencias", "Inasistencias"),
 ]
 
 

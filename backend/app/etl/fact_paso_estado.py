@@ -118,9 +118,10 @@ def armar_pasos(
 
 async def cargar(
     conn: AsyncConnection, fuente: Fuente, claves: dict[int, ClavesEstudio], corte: datetime
-) -> dict[str, Esperado]:
+) -> tuple[list[dict[str, Any]], dict[str, Esperado]]:
+    """Devuelve los pasos (para que fact_estudio sume sus días sin recalcular) y lo esperado por Estudio."""
     filas, esperado = armar_pasos(fuente, claves, corte)
     if filas:
         await conn.execute(INSERT, filas)
     await conn.execute(ESTANCADO)
-    return esperado
+    return filas, esperado
