@@ -194,12 +194,26 @@ async def cargar_obra_social(conn: AsyncConnection, fuente: Fuente) -> dict[int,
 
 async def cargar_centro(conn: AsyncConnection, fuente: Fuente) -> dict[int, int]:
     filas: list[dict[str, Any]] = [
-        {"centro_key": 0, "centro_id": None, "provincia": et.SIN_DATO, "centro": et.SIN_DATO}
+        {
+            "centro_key": 0,
+            "centro_id": None,
+            "provincia": et.SIN_DATO,
+            "centro": et.SIN_DATO,
+            "lat": None,
+            "lng": None,
+        }
     ]
     mapa: dict[int, int] = {}
     for key, c in enumerate(fuente.centros, start=1):
         filas.append(
-            {"centro_key": key, "centro_id": c["id"], "provincia": c["provincia"], "centro": c["nombre"]}
+            {
+                "centro_key": key,
+                "centro_id": c["id"],
+                "provincia": c["provincia"],
+                "centro": c["nombre"],
+                "lat": c["latitud"],
+                "lng": c["longitud"],
+            }
         )
         mapa[c["id"]] = key
     await _insertar(conn, "dim_centro_extraccion", filas)

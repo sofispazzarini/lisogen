@@ -65,7 +65,7 @@ CONSULTAS: dict[str, str] = {
     """,
     "obras_sociales": "SELECT id, nombre, codigo_externo FROM obra_social ORDER BY id",
     "centros": """
-        SELECT c.id, c.nombre, pr.nombre AS provincia
+        SELECT c.id, c.nombre, pr.nombre AS provincia, c.latitud, c.longitud
         FROM centro_extraccion c JOIN provincia pr ON pr.id = c.provincia_id
         ORDER BY c.id
     """,

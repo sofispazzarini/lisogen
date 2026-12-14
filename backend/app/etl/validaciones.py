@@ -61,14 +61,14 @@ async def validar(conn: AsyncConnection, esperado: dict[str, Esperado], estudios
 
     for codigo, esp in sorted(esperado.items()):
         pasos, suma, abiertos = por_estudio.get(codigo, (0, Decimal(0), 0))
-        # 3. La suma de días cierra con (fin − primera entrada).
+        # 3. La suma de días cierra con (fin − primera entrada); fin = entrada terminal o corte.
         tolerancia = _tolerancia(esp.pasos)
         if abs(suma - esp.dias_total) > tolerancia:
             errores.append(
                 f"[3] {codigo}: suma de días {suma} ≠ {esp.dias_total:.4f} (fin − primera entrada, "
                 f"tolerancia {tolerancia})"
             )
-        # 4. Un paso por fila de historial, menos el FINALIZADO terminal.
+        # 4. Un paso por fila de historial, menos la terminal (FINALIZADO o RECHAZADO terminal).
         if pasos != esp.pasos:
             errores.append(
                 f"[4] {codigo}: {pasos} pasos, se esperaban {esp.pasos} "

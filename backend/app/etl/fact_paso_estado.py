@@ -1,4 +1,7 @@
-"""FactPasoEstado: un paso por cada fila de estudio_estado_historial (salvo el FINALIZADO terminal)."""
+"""FactPasoEstado: un paso por cada fila de estudio_estado_historial, salvo la terminal.
+
+Terminal es la última fila cuando es FINALIZADO, o RECHAZADO sin una solicitud de reautorización PENDIENTE
+(RECHAZADO terminal): el Estudio está cerrado y su último estado no abre un paso."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,7 +12,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.domain.enums import EstadoEstudio
+from app.domain.enums import EstadoEstudio, EstadoReaut
 from app.domain.reglas import TZ_AR
 from app.etl.estaticas import ESTADO_KEY
 from app.etl.estudio_base import ClavesEstudio
@@ -60,7 +63,7 @@ class Esperado:
 
     filas_historial: int
     pasos: int
-    dias_total: Decimal  # fin (FINALIZADO o corte) − primera entrada, sin redondear por paso
+    dias_total: Decimal  # fin (entrada terminal o corte) − primera entrada, sin redondear por paso
 
 
 def fecha_key(dt: datetime) -> int:
@@ -71,15 +74,30 @@ def dias(desde: datetime, hasta: datetime) -> Decimal:
     return Decimal(str((hasta - desde).total_seconds())) / SEGUNDOS_DIA
 
 
+def fines_terminales(fuente: Fuente) -> dict[int, datetime]:
+    """{estudio_id: entrada al estado terminal} de los Estudios cerrados (FINALIZADO o RECHAZADO terminal)."""
+    pendientes = {r["estudio_id"] for r in fuente.reautorizaciones if r["estado"] == EstadoReaut.PENDIENTE}
+    fines: dict[int, datetime] = {}
+    for estudio_id, grupo in groupby(fuente.historial, key=lambda h: h["estudio_id"]):
+        ultimo = list(grupo)[-1]
+        estado = ultimo["estado_nuevo"]
+        if estado == EstadoEstudio.FINALIZADO or (
+            estado == EstadoEstudio.RECHAZADO and estudio_id not in pendientes
+        ):
+            fines[estudio_id] = ultimo["created_at"]
+    return fines
+
+
 def armar_pasos(
     fuente: Fuente, claves: dict[int, ClavesEstudio], corte: datetime
 ) -> tuple[list[dict[str, Any]], dict[str, Esperado]]:
     filas: list[dict[str, Any]] = []
     esperado: dict[str, Esperado] = {}
+    fines = fines_terminales(fuente)
     for estudio_id, grupo in groupby(fuente.historial, key=lambda h: h["estudio_id"]):
         historial = list(grupo)  # ya viene ordenado por (created_at, id)
         c = claves[estudio_id]
-        terminal = historial[-1]["estado_nuevo"] == EstadoEstudio.FINALIZADO
+        terminal = estudio_id in fines
         n_pasos = len(historial) - (1 if terminal else 0)
         vistos: set[str] = set()
         for i in range(n_pasos):
@@ -107,7 +125,7 @@ def armar_pasos(
                 }
             )
             vistos.add(actual["estado_nuevo"])
-        fin = historial[-1]["created_at"] if terminal else corte
+        fin = fines.get(estudio_id, corte)
         esperado[c.codigo] = Esperado(
             filas_historial=len(historial),
             pasos=n_pasos,

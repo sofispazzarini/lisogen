@@ -12,7 +12,7 @@ from app.domain.enums import ConceptoMov, EstadoEstudio, EstadoReaut, ResultadoO
 from app.domain.reglas import TZ_AR
 from app.etl.estaticas import ESTADO_EXTERNO, ESTADO_KEY, TRAMOS_DEUDA
 from app.etl.estudio_base import ClavesEstudio
-from app.etl.fact_paso_estado import CENTESIMO, dias, fecha_key
+from app.etl.fact_paso_estado import CENTESIMO, dias, fecha_key, fines_terminales
 from app.etl.fuente import Fila, Fuente
 
 CERO = Decimal("0.00")
@@ -21,7 +21,6 @@ BIOINFORMATICA = {
     ESTADO_KEY[EstadoEstudio.EN_ANALISIS_BIOINFORMATICA],
     ESTADO_KEY[EstadoEstudio.EN_ANALISIS],
 }
-CERRADOS = {EstadoEstudio.FINALIZADO, EstadoEstudio.RECHAZADO}
 
 COLUMNAS = [
     "codigo_estudio", "fecha_alta_key", "fecha_fin_key", "paciente_key", "medico_key", "patologia_key",
@@ -83,6 +82,8 @@ def armar_filas(
     movimientos = _agrupar(fuente.movimientos)
     con_vus = {f["estudio_id"] for f in fuente.estudios_con_vus}
     con_reextraccion = {f["estudio_id"] for f in fuente.estudios_con_reextraccion}
+    # FINALIZADO y RECHAZADO terminal (sin reautorización pendiente) cierran el Estudio.
+    fines = fines_terminales(fuente)
 
     filas: list[dict[str, Any]] = []
     for e in fuente.estudios:
@@ -112,7 +113,7 @@ def armar_filas(
         vigente = next((p for p in reversed(pagos.get(e["id"], [])) if p["anulado_at"] is None), None)
         fecha_pago = vigente["created_at"] if vigente else None
         extraccion = primera_entrada(EstadoEstudio.LISTO_PARA_RETIRAR)
-        fin = e["finalizado_at"] or corte
+        fin = e["finalizado_at"] or fines.get(e["id"]) or corte
 
         tiene_presupuesto = e["presupuesto_id"] is not None
         monto_paciente = e["monto_a_pagar_usd"] if tiene_presupuesto else None
@@ -144,7 +145,7 @@ def armar_filas(
                 "perfil_key": c.perfil_key,
                 "estado_actual_key": ESTADO_KEY.get(estado, 0),
                 "tramo_deuda_key": tramo_deuda_key(dias_deuda),
-                "en_curso": 0 if estado in CERRADOS else 1,
+                "en_curso": 0 if estado == EstadoEstudio.FINALIZADO or e["id"] in fines else 1,
                 "finalizado": 1 if estado == EstadoEstudio.FINALIZADO else 0,
                 "rechazado": 1 if rechazado else 0,
                 "reautorizado_judicial": 1 if reautorizado else 0,

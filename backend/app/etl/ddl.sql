@@ -59,7 +59,9 @@ CREATE TABLE dim_centro_extraccion (
   centro_key  int PRIMARY KEY,
   centro_id   int,
   provincia   varchar(60),
-  centro      varchar(120)
+  centro      varchar(120),
+  lat         numeric(9,6),
+  lng         numeric(9,6)
 );
 
 CREATE TABLE dim_perfil_estudio (
@@ -157,3 +159,10 @@ CREATE INDEX ix_fe_pat      ON fact_estudio (patologia_key);
 CREATE INDEX ix_fpe_estado  ON fact_paso_estado (estado_key, en_curso);
 CREATE INDEX ix_fpe_entrada ON fact_paso_estado (fecha_entrada_key);
 CREATE INDEX ix_fmf_fecha   ON fact_movimiento_financiero (fecha_key, tipo_mov_key);
+
+-- Bitácora de corridas: no se borra con el resto (no está en TABLAS); la API toma el corte de la última fila.
+CREATE TABLE IF NOT EXISTS etl_corrida (
+  corte      timestamptz NOT NULL,
+  ejecutado  timestamptz NOT NULL DEFAULT now(),
+  filas      jsonb       NOT NULL
+);

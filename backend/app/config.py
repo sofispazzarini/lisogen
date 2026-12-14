@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     bi_salt: str = "cambiar-sal-bi"
     # Base de origen del ETL. Vacía = la de la app (database_url); `lisogen_bi` para el seed de BI.
     bi_fuente_url: str = ""
+    # Lectura del DW para la API /api/bi: rol bi_reader, sólo SELECT (lo crea `python -m app.etl.lector`)
+    dw_lectura_url: str = "postgresql+asyncpg://bi_reader:cambiar-lector-bi@localhost:5432/lisogen_dw"
 
     jwt_secret: str = "cambiar-en-produccion-con-32-bytes-o-mas"
     jwt_access_min: int = 15

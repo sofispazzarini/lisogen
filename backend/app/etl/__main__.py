@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import re
 import sys
 import time
@@ -36,6 +37,29 @@ TABLAS = [
     "dim_tipo_movimiento",
     "dim_tramo_deuda",
 ]
+
+
+# El ETL recrea las tablas y se pierden los permisos: se vuelven a dar en la misma transacción, si el rol
+# de lectura ya existe (lo crea una sola vez `python -m app.etl.lector`).
+PERMISOS_LECTOR = """
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bi_reader') THEN
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO bi_reader;
+  END IF;
+END
+$$
+"""
+
+
+async def registrar_corrida(conn: AsyncConnection, corte: datetime) -> None:
+    filas = {}
+    for tabla in TABLAS:
+        filas[tabla] = await conn.scalar(text(f"SELECT count(*) FROM {tabla}"))  # noqa: S608 (TABLAS fijas)
+    await conn.execute(
+        text("INSERT INTO etl_corrida (corte, filas) VALUES (:corte, CAST(:filas AS jsonb))"),
+        {"corte": corte, "filas": json.dumps(filas)},
+    )
 
 
 def sentencias_ddl() -> list[str]:
@@ -97,6 +121,8 @@ async def main(corte: datetime) -> None:
             sin_pago = await fact_movimiento.cargar(conn, datos, claves, mapas)
             await validar(conn, esperado, len(datos.estudios))
             await imprimir_resumen(conn, claves)
+            await registrar_corrida(conn, corte)
+            await conn.exec_driver_sql(PERMISOS_LECTOR)
             if sin_pago:
                 print(
                     f"Aviso: {len(sin_pago)} PAGO_PACIENTE sin pago ligado "
