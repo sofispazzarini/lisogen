@@ -23,6 +23,18 @@ Requisito: el Postgres del compose `lisogen` corriendo. El script no lo levanta,
 - El script no lee ni imprime contraseñas. Las URLs las arma compose con `POSTGRES_DB=lisogen_bi`.
 - Cada paso que escribe verifica antes que la base sea `lisogen_bi`.
 
+## Imagen y proyecto de compose
+
+El worktree usa el mismo proyecto compose que el repo principal (`name: lisogen`): la misma red y el mismo Postgres
+(`lisogen-postgres-1`, con `lisogen_bi` y `lisogen_dw`). Las imágenes, en cambio, son propias.
+`docker-compose.bi.yml` es un override que solo cambia `image:`: `api` pasa a `lisogen-bi-api` y `web` a `lisogen-bi-web`.
+Así, construir desde acá no pisa `lisogen-api` ni `lisogen-web` del proyecto principal.
+
+- `bi-demo.sh` siempre llama a `docker compose -f docker-compose.yml -f docker-compose.bi.yml`.
+- Cualquier comando de compose a mano desde el worktree tiene que llevar los dos `-f`.
+- No se usa `COMPOSE_PROJECT_NAME=lisogen-bi`: con otro proyecto la API quedaría en otra red, sin el host `postgres`, y
+  un `up` crearía un Postgres vacío nuevo (y publicaría el 5433).
+
 ## Recrear todo desde cero
 
 ```bash
@@ -53,7 +65,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy app
 Tests del tablero contra el DW real, en un contenedor efímero:
 
 ```bash
-docker compose run --rm --no-deps -T -u root \
+docker compose -f docker-compose.yml -f docker-compose.bi.yml run --rm --no-deps -T -u root \
   -e TEST_DATABASE_URL=postgresql+asyncpg://<usuario>:<clave>@postgres:5432/lisogen_bi \
   api sh -c 'uv sync --quiet --group dev && uv run pytest -q tests/integration/test_bi.py'
 ```
@@ -81,3 +93,6 @@ npm run lint && npm run typecheck && npm test && npm run build
 | `05-diagnostico.png` | ¿Qué encuentra el laboratorio? |
 | `06-modelo.png` | Cómo está hecho: camino del dato, última carga, validaciones y tablas |
 | `oscuro/*.png` | Las mismas pantallas con `prefers-color-scheme: dark` |
+
+Para imprimir: `docs/bi/capturas_imprimir.pdf` (A4 apaisado, las 8 capturas claras, una por página).
+Las láminas del modelo van a mano en `docs/bi/laminas/`.

@@ -22,6 +22,10 @@ ESTADO="${XDG_RUNTIME_DIR:-/tmp}/lisogen-bi-demo"
 VITE_PID="$ESTADO/vite.pid"
 VITE_LOG="$ESTADO/vite.log"
 
+# Mismo proyecto compose `lisogen` (red y Postgres compartidos) pero con imágenes propias (lisogen-bi-api):
+# así el worktree no pisa la imagen lisogen-api del proyecto principal.
+DC=(docker compose -f docker-compose.yml -f docker-compose.bi.yml)
+
 # compose arma DATABASE_URL con ${POSTGRES_DB}: así todo apunta a lisogen_bi sin tocar credenciales.
 export POSTGRES_DB="$BASE_BI"
 
@@ -42,13 +46,13 @@ requiere() {
 }
 
 psql_pg() {  # psql adentro del contenedor, con el usuario de su propio entorno (sin contraseña)
-  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 -Atq "$@"' psql "$@"
+  "${DC[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 -Atq "$@"' psql "$@"
 }
 
 verificar_postgres() {
   requiere docker
   local corriendo
-  corriendo="$(docker compose ps --status running -q postgres 2>/dev/null || true)"
+  corriendo="$("${DC[@]}" ps --status running -q postgres 2>/dev/null || true)"
   [ -n "$corriendo" ] \
     || falla "el Postgres del compose 'lisogen' no está corriendo. Levantalo vos (este script no lo hace: publicaría el 5433)."
 }
@@ -85,10 +89,10 @@ cmd_up() {
   puerto_ocupado "$FRONT_PUERTO" && falla "el puerto $FRONT_PUERTO está ocupado"
 
   paso "Construyendo la imagen de la API"
-  docker compose build -q api
+  "${DC[@]}" build -q api
 
   paso "Levantando la API en 127.0.0.1:$API_PUERTO (base $BASE_BI)"
-  docker compose run -d --rm --no-deps --name "$API_CONTENEDOR" -p "127.0.0.1:$API_PUERTO:8000" \
+  "${DC[@]}" run -d --rm --no-deps --name "$API_CONTENEDOR" -p "127.0.0.1:$API_PUERTO:8000" \
     -e VERIFICAR_DISPOSITIVO=false -e "WEB_ORIGIN=http://localhost:$FRONT_PUERTO" "${MOCKS[@]}" \
     api sh -c "$GUARDA exec uvicorn app.main:app --host 0.0.0.0 --port 8000" >/dev/null
 
@@ -153,7 +157,7 @@ cmd_down() {
 
 correr_bi() {  # correr_bi <descripción> <comando>: en un contenedor efímero contra lisogen_bi
   paso "$1"
-  docker compose run --rm --no-deps -T "${MOCKS[@]}" api sh -c "$GUARDA $2"
+  "${DC[@]}" run --rm --no-deps -T "${MOCKS[@]}" api sh -c "$GUARDA $2"
 }
 
 cmd_recargar() {
@@ -161,7 +165,7 @@ cmd_recargar() {
   [ -z "$(contenedor_api)" ] || falla "la API del tablero está levantada (tiene conexiones a $BASE_BI). Corré primero: ./scripts/bi-demo.sh down"
 
   paso "Construyendo la imagen de la API"
-  docker compose build -q api
+  "${DC[@]}" build -q api
 
   paso "Recreando la base $BASE_BI"
   psql_pg -d postgres -c "DROP DATABASE IF EXISTS $BASE_BI" -c "CREATE DATABASE $BASE_BI"

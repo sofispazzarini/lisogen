@@ -1,0 +1,8 @@
+# Override del worktree de BI: mismas redes, volúmenes y Postgres que el proyecto `lisogen`, pero con
+# imágenes propias, para no pisar `lisogen-api` ni `lisogen-web` del proyecto principal.
+#   docker compose -f docker-compose.yml -f docker-compose.bi.yml build api
+services:
+  api:
+    image: lisogen-bi-api
+  web:
+    image: lisogen-bi-web
