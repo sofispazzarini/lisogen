@@ -3,20 +3,24 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.domain.enums import EstadoEstudio
+
 # Los códigos coinciden con app.domain.enums.EstadoEstudio (salvo SIN_DATO, la fila 0).
+# `orden` sigue el flujo de app.domain.estados.TRANSICIONES; las estado_key no cambian entre corridas.
 ESTADOS = [
     (0, "SIN_DATO", "Sin dato", "Sin dato", "Sin dato", False, 0),
     (1, "CREADO", "Creado", "Administrativa", "Laboratorio", False, 1),
     (2, "PENDIENTE_AUTORIZACION", "Pendiente de autorización", "Administrativa", "Obra Social", True, 2),
     (3, "RECHAZADO", "Rechazado", "Administrativa", "Paciente", True, 3),
-    (4, "POR_PAGAR", "Por pagar", "Pago y turno", "Paciente", True, 4),
-    (5, "PAGADO", "Pagado", "Pago y turno", "Paciente", True, 5),
-    (6, "TURNO_SACADO", "Turno sacado", "Pago y turno", "Paciente", True, 6),
-    (7, "LISTO_PARA_RETIRAR", "Listo para retirar", "Logística", "Logística", False, 7),
-    (8, "EN_CAMINO_LAB_CENTRAL", "En camino al lab central", "Logística", "Logística", False, 8),
-    (9, "EN_LAB_CENTRAL", "En lab central", "Logística", "Laboratorio", False, 9),
-    (10, "EN_ESPERA_RETIRO", "En espera de retiro", "Logística", "Laboratorio", False, 10),
-    (11, "EN_VIAJE_COREA", "En viaje a Corea", "Secuenciación", "Corea y FedEx", True, 11),
+    (15, "AUTORIZADO", "Autorizado", "Pago y turno", "Paciente", True, 4),
+    (4, "POR_PAGAR", "Por pagar", "Pago y turno", "Paciente", True, 5),
+    (5, "PAGADO", "Pagado", "Pago y turno", "Paciente", True, 6),
+    (6, "TURNO_SACADO", "Turno sacado", "Pago y turno", "Paciente", True, 7),
+    (7, "LISTO_PARA_RETIRAR", "Listo para retirar", "Logística", "Logística", False, 8),
+    (8, "EN_CAMINO_LAB_CENTRAL", "En camino al lab central", "Logística", "Logística", False, 9),
+    (9, "EN_LAB_CENTRAL", "En lab central", "Logística", "Laboratorio", False, 10),
+    (10, "EN_ESPERA_RETIRO", "En espera de retiro", "Logística", "Laboratorio", False, 11),
+    (11, "EN_VIAJE_COREA", "En viaje a Corea", "Secuenciación", "Corea y FedEx", True, 12),
     (
         12,
         "EN_ANALISIS_BIOINFORMATICA",
@@ -24,11 +28,17 @@ ESTADOS = [
         "Bioinformática",
         "Bioinformática",
         False,
-        12,
+        13,
     ),
-    (13, "EN_ANALISIS", "En análisis", "Bioinformática", "Bioinformática", False, 13),
-    (14, "FINALIZADO", "Finalizado", "Cerrado", "—", False, 14),
+    (13, "EN_ANALISIS", "En análisis", "Bioinformática", "Bioinformática", False, 14),
+    (14, "FINALIZADO", "Finalizado", "Cerrado", "—", False, 15),
 ]
+
+ESTADO_KEY: dict[str, int] = {codigo: key for key, codigo, *_ in ESTADOS}
+
+_faltantes = {e.value for e in EstadoEstudio} - ESTADO_KEY.keys()
+if _faltantes:
+    raise RuntimeError(f"dim_estado no tiene fila para: {sorted(_faltantes)}")
 
 TRAMOS_DEUDA = [
     (0, "Sin deuda", None, None, 0),

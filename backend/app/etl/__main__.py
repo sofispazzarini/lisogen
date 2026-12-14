@@ -1,17 +1,23 @@
-"""`python -m app.etl [--corte AAAA-MM-DD]`: recarga completa del DW (truncate + load) en una transacción."""
+"""`python -m app.etl [--corte AAAA-MM-DD]`: recrea el DW y lo recarga completo en una transacción."""
 
 import argparse
 import asyncio
 import re
+import sys
 import time
-from datetime import date
+from datetime import date, datetime
+from datetime import time as hora
 from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.etl import dim_fecha, estaticas
+from app.domain.reglas import TZ_AR
+from app.etl import dim_fecha, dimensiones, estaticas, fact_paso_estado, fuente
 from app.etl.db import get_dw_engine
+from app.etl.dimensiones import OBRA_SOCIAL_PARTICULAR_KEY
+from app.etl.estudio_base import ClavesEstudio, claves_por_estudio
+from app.etl.validaciones import ValidacionError, validar
 
 DDL = Path(__file__).with_name("ddl.sql")
 
@@ -31,48 +37,80 @@ TABLAS = [
     "dim_tramo_deuda",
 ]
 
-CONTEOS = ["dim_fecha", "dim_estado", "dim_tramo_deuda", "dim_tipo_movimiento"]
-
 
 def sentencias_ddl() -> list[str]:
     sin_comentarios = re.sub(r"--[^\n]*", "", DDL.read_text(encoding="utf-8"))
     return [s.strip() for s in sin_comentarios.split(";") if s.strip()]
 
 
-async def crear_esquema_si_falta(conn: AsyncConnection) -> None:
-    existe = await conn.scalar(text("SELECT to_regclass('public.dim_fecha')"))
-    if existe is None:
-        for sentencia in sentencias_ddl():
-            await conn.exec_driver_sql(sentencia)
+async def recrear_esquema(conn: AsyncConnection) -> None:
+    await conn.exec_driver_sql(f"DROP TABLE IF EXISTS {', '.join(TABLAS)} CASCADE")
+    for sentencia in sentencias_ddl():
+        await conn.exec_driver_sql(sentencia)
 
 
-async def main(corte: date) -> None:
+async def imprimir_resumen(conn: AsyncConnection, claves: dict[int, ClavesEstudio]) -> None:
+    print("Filas por tabla:")
+    for tabla in sorted(TABLAS):
+        n = await conn.scalar(text(f"SELECT count(*) FROM {tabla}"))  # noqa: S608 (nombres fijos de TABLAS)
+        print(f"  {tabla:<28}{n:>6}")
+    abiertos, reingresos, estancados = (
+        await conn.execute(
+            text("SELECT sum(en_curso), sum(es_reingreso), sum(estancado) FROM fact_paso_estado")
+        )
+    ).one()
+    print(f"Pasos abiertos: {abiertos or 0} · reingresos: {reingresos or 0} · estancados: {estancados or 0}")
+    sin_centro = sum(1 for c in claves.values() if c.centro_key == 0)
+    particulares = sum(1 for c in claves.values() if c.obra_social_key == OBRA_SOCIAL_PARTICULAR_KEY)
+    print(
+        f"Estudios: {len(claves)} · centro_key = 0: {sin_centro} · "
+        f"obra_social_key = 1 (Particular): {particulares}"
+    )
+
+
+async def main(corte: datetime) -> None:
     inicio = time.perf_counter()
+    print(f"Corte: {corte.isoformat(timespec='seconds')}")
     engine = get_dw_engine()
     try:
+        datos = await fuente.leer()
         async with engine.begin() as conn:
-            await crear_esquema_si_falta(conn)
-            await conn.exec_driver_sql(f"TRUNCATE {', '.join(TABLAS)} RESTART IDENTITY")
+            await recrear_esquema(conn)
             await dim_fecha.cargar(conn)
             await estaticas.cargar(conn)
-            for tabla in CONTEOS:
-                n = await conn.scalar(text(f"SELECT count(*) FROM {tabla}"))  # noqa: S608 (nombres fijos de CONTEOS)
-                print(f"{tabla:<22}{n:>6}")
+            mapas = await dimensiones.cargar(conn, datos, corte)
+            claves = claves_por_estudio(datos, mapas)
+            esperado = await fact_paso_estado.cargar(conn, datos, claves, corte)
+            await validar(conn, esperado)
+            await imprimir_resumen(conn, claves)
+    except ValidacionError as e:
+        print("ETL FALLÓ: validaciones de fact_paso_estado (se hizo rollback, el DW quedó como estaba)")
+        for error in e.errores:
+            print(f"  {error}")
+        sys.exit(1)
     finally:
         await engine.dispose()
+        await fuente.get_fuente_engine().dispose()
     print(f"ETL OK en {time.perf_counter() - inicio:.2f} s")
 
 
+def _corte(valor: str | None) -> datetime:
+    """AAAA-MM-DD = 00:00 de ese día en hora argentina; sin valor, ahora."""
+    if valor is None:
+        return datetime.now(TZ_AR)
+    return datetime.combine(date.fromisoformat(valor), hora(), TZ_AR)
+
+
 def _parsear() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="python -m app.etl", description="Recarga el DW lisogen_dw.")
+    parser = argparse.ArgumentParser(
+        prog="python -m app.etl", description="Recrea y recarga el DW lisogen_dw."
+    )
     parser.add_argument(
         "--corte",
-        type=date.fromisoformat,
-        default=date.today(),
-        help="fecha de corte AAAA-MM-DD (por defecto, hoy); se usa a partir de la carga de hechos",
+        help="fecha de corte AAAA-MM-DD (00:00 hora argentina); por defecto, ahora",
     )
     return parser.parse_args()
 
 
 if __name__ == "__main__":
-    asyncio.run(main(_parsear().corte))
+    asyncio.run(main(_corte(_parsear().corte)))

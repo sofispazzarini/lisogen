@@ -52,15 +52,13 @@ CREATE TABLE dim_obra_social (
   obra_social_key       int PRIMARY KEY,
   obra_social_id        int,
   tipo_cobertura        varchar(30),
-  obra_social           varchar(120),
-  porcentaje_cobertura  numeric(5,2)
+  obra_social           varchar(120)
 );
 
 CREATE TABLE dim_centro_extraccion (
   centro_key  int PRIMARY KEY,
   centro_id   int,
   provincia   varchar(60),
-  ciudad      varchar(80),
   centro      varchar(120)
 );
 
@@ -149,8 +147,6 @@ CREATE TABLE fact_movimiento_financiero (
   patologia_key     int      NOT NULL REFERENCES dim_patologia,
   obra_social_key   int      NOT NULL REFERENCES dim_obra_social,
   monto_usd         numeric(12,2) NOT NULL,
-  cotizacion_ars    numeric(12,2) NOT NULL,
-  monto_ars         numeric(14,2) NOT NULL,
   cant_movimientos  smallint NOT NULL DEFAULT 1
 );
 
