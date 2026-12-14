@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     entorno: Literal["dev", "test", "prod"] = "dev"
     database_url: str = "postgresql+asyncpg://lisogen:lisogen@localhost:5432/lisogen"
+    # Data Warehouse de BI (base aparte en el mismo Postgres), lo carga `python -m app.etl`
+    dw_database_url: str = "postgresql+asyncpg://lisogen:lisogen@localhost:5432/lisogen_dw"
 
     jwt_secret: str = "cambiar-en-produccion-con-32-bytes-o-mas"
     jwt_access_min: int = 15
