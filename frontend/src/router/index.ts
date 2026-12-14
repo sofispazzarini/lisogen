@@ -116,6 +116,7 @@ export const routes: RouteRecordRaw[] = [
         { path: 'plata', name: 'bi-plata', component: () => import('@/modules/bi/pages/PlataPage.vue'), meta: { titulo: 'Plata' } },
         { path: 'logistica', name: 'bi-logistica', component: () => import('@/modules/bi/pages/LogisticaPage.vue'), meta: { titulo: 'Logística y calidad' } },
         { path: 'diagnostico', name: 'bi-diagnostico', component: () => import('@/modules/bi/pages/DiagnosticoPage.vue'), meta: { titulo: 'Diagnóstico' } },
+        { path: 'modelo', name: 'bi-modelo', component: () => import('@/modules/bi/pages/ModeloPage.vue'), meta: { titulo: 'Cómo está hecho' } },
       ],
     },
   ]),

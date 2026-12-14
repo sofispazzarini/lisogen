@@ -12,6 +12,22 @@ TOLERANCIA_MIN = Decimal("0.01")
 TOLERANCIA_POR_PASO = Decimal("0.005")
 
 
+# Las 11 validaciones, tal como se muestran en la pestaña "Cómo está hecho" del tablero.
+VALIDACIONES: dict[int, str] = {
+    1: "Todos los estados del historial están en dim_estado",
+    2: "Ningún paso tiene días negativos",
+    3: "La suma de días de cada Estudio cierra con su duración",
+    4: "Un paso por fila de historial (menos la terminal)",
+    5: "A lo sumo un paso abierto por Estudio",
+    6: "fact_paso_estado sin claves foráneas nulas",
+    7: "Una fila de fact_estudio por Estudio de la fuente",
+    8: "Días internos + externos = días totales",
+    9: "Cobrado + Obra Social + Cupón = monto total",
+    10: "Deuda no negativa y tramo coherente",
+    11: "fact_estudio y fact_movimiento sin claves foráneas nulas",
+}
+
+
 class ValidacionError(Exception):
     def __init__(self, errores: list[str]) -> None:
         super().__init__("\n".join(errores))
@@ -31,7 +47,11 @@ def _primeros(filas: list, n: int = 10) -> str:
     return f"{filas[:n]}{resto}"
 
 
-async def validar(conn: AsyncConnection, esperado: dict[str, Esperado], estudios_fuente: int) -> None:
+async def validar(
+    conn: AsyncConnection, esperado: dict[str, Esperado], estudios_fuente: int
+) -> list[dict[str, object]]:
+    """Corre las 11 validaciones. Si alguna falla lanza ValidacionError (rollback del ETL);
+    si pasan todas, devuelve [{nro, descripcion, ok}] para etl_corrida."""
     errores: list[str] = []
 
     # 1. Todos los estados del historial tienen fila en dim_estado.
@@ -96,6 +116,7 @@ async def validar(conn: AsyncConnection, esperado: dict[str, Esperado], estudios
     errores += await _validar_hechos(conn, esperado, estudios_fuente)
     if errores:
         raise ValidacionError(errores)
+    return [{"nro": nro, "descripcion": desc, "ok": True} for nro, desc in VALIDACIONES.items()]
 
 
 async def _validar_hechos(

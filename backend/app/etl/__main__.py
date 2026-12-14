@@ -52,13 +52,23 @@ $$
 """
 
 
-async def registrar_corrida(conn: AsyncConnection, corte: datetime) -> None:
+async def registrar_corrida(
+    conn: AsyncConnection, corte: datetime, validaciones: list[dict[str, object]], duracion_s: float
+) -> None:
     filas = {}
     for tabla in TABLAS:
         filas[tabla] = await conn.scalar(text(f"SELECT count(*) FROM {tabla}"))  # noqa: S608 (TABLAS fijas)
     await conn.execute(
-        text("INSERT INTO etl_corrida (corte, filas) VALUES (:corte, CAST(:filas AS jsonb))"),
-        {"corte": corte, "filas": json.dumps(filas)},
+        text(
+            "INSERT INTO etl_corrida (corte, filas, validaciones, duracion_s) "
+            "VALUES (:corte, CAST(:filas AS jsonb), CAST(:validaciones AS jsonb), :duracion)"
+        ),
+        {
+            "corte": corte,
+            "filas": json.dumps(filas),
+            "validaciones": json.dumps(validaciones, ensure_ascii=False),
+            "duracion": round(duracion_s, 2),
+        },
     )
 
 
@@ -119,9 +129,9 @@ async def main(corte: datetime) -> None:
             pasos, esperado = await fact_paso_estado.cargar(conn, datos, claves, corte)
             await fact_estudio.cargar(conn, datos, claves, pasos, corte)
             sin_pago = await fact_movimiento.cargar(conn, datos, claves, mapas)
-            await validar(conn, esperado, len(datos.estudios))
+            validaciones = await validar(conn, esperado, len(datos.estudios))
             await imprimir_resumen(conn, claves)
-            await registrar_corrida(conn, corte)
+            await registrar_corrida(conn, corte, validaciones, time.perf_counter() - inicio)
             await conn.exec_driver_sql(PERMISOS_LECTOR)
             if sin_pago:
                 print(

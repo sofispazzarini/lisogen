@@ -15,17 +15,28 @@ export type TipoError = 'dw' | 'permiso' | 'otro'
 /** Fecha de corte de la última respuesta (la muestra el encabezado del tablero). */
 export const corteActual = ref<string | null>(null)
 
+/** Alguna llamada del tablero respondió 503: BiLayout muestra un solo aviso y esconde la página. */
+export const dwCaido = ref(false)
+
+/** "Reintentar" del aviso: cada página (y los filtros) vuelven a pedir sus datos. */
+export const reintentos = ref(0)
+
+export function reintentar(): void {
+  dwCaido.value = false
+  reintentos.value++
+}
+
 export function tipoError(e: unknown): TipoError {
   if (e instanceof ErrorApi && e.status === 503) return 'dw'
   if (e instanceof ErrorApi && e.status === 403) return 'permiso'
   return 'otro'
 }
 
-export function useBi<Q, T extends { meta: { corte?: string | null } }>(
+export function useBi<Q, T extends object>(
   query: () => Q,
   cargar: (q: Q) => Promise<T>,
 ): { datos: Ref<T | null>; cargando: Ref<boolean>; error: Ref<TipoError | null>; mensajeError: Ref<string | null> } {
-  const datos = shallowRef<T | null>(null)
+  const datos = shallowRef<T | null>(null) as Ref<T | null>
   const cargando = ref(true)
   const error = ref<TipoError | null>(null)
   let ultimo = 0
@@ -38,16 +49,24 @@ export function useBi<Q, T extends { meta: { corte?: string | null } }>(
       const r = await cargar(q)
       if (id !== ultimo) return
       datos.value = r
-      corteActual.value = r.meta.corte ?? null
+      // Las páginas traen el corte en meta; /etl, arriba de todo.
+      const conCorte = r as { meta?: { corte?: string | null }; corte?: string | null }
+      corteActual.value = (conCorte.meta ? conCorte.meta.corte : conCorte.corte) ?? null
+      dwCaido.value = false
     } catch (e) {
       if (id !== ultimo) return
       error.value = tipoError(e)
+      if (error.value === 'dw') dwCaido.value = true
     } finally {
       if (id === ultimo) cargando.value = false
     }
   }
 
-  watch(() => JSON.stringify(query()), () => void traer(query()), { immediate: true })
+  watch(
+    () => [JSON.stringify(query()), reintentos.value],
+    () => void traer(query()),
+    { immediate: true },
+  )
 
   const mensajeError = computed(() => (error.value ? MENSAJES[error.value] : null))
   return { datos, cargando, error, mensajeError }

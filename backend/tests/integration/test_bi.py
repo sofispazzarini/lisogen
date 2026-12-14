@@ -71,7 +71,7 @@ async def test_filtros(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
     assert all(p["key"] != 0 for p in datos["patologias"])
     assert all(o["key"] != 0 for o in datos["obras_sociales"])
     assert {"key", "etiqueta", "grupo"} <= set(datos["patologias"][0])
-    assert {"key", "etiqueta", "tipo"} <= set(datos["obras_sociales"][0])
+    assert {"key", "etiqueta", "obra_social_completo", "tipo"} <= set(datos["obras_sociales"][0])
 
 
 @pytest.mark.parametrize("ruta", list(PAGINAS))
@@ -124,7 +124,7 @@ async def test_sin_rol_gerente_403(
     cliente: httpx.AsyncClient, session: AsyncSession, rol: RolUsuario
 ) -> None:
     otro = await factories.usuario(session, rol)
-    for ruta in ["/api/bi/filtros", *PAGINAS]:
+    for ruta in ["/api/bi/filtros", "/api/bi/etl", *PAGINAS]:
         r = await cliente.get(ruta, headers=headers(otro))
         assert r.status_code == 403, ruta
         assert r.json()["code"] == "SIN_PERMISO"
@@ -211,3 +211,56 @@ async def test_bi_reader_no_puede_escribir() -> None:
         await conn.rollback()
         with pytest.raises(DBAPIError, match="permission denied"):
             await conn.execute(text("DELETE FROM fact_estudio"))
+
+
+async def test_obra_social_con_nombre_corto_y_completo(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    filtros = await _get(cliente, gerente, "/api/bi/filtros")
+    ospacp = _fila(filtros["obras_sociales"], etiqueta="OSPACP")
+    assert ospacp["obra_social_completo"] == "Obra Social del Personal Auxiliar de Casas Particulares"
+
+    plata = await _get(cliente, gerente, "/api/bi/plata")
+    for serie in ("deuda_por_os", "rechazo_por_os"):
+        for fila in plata["series"][serie]:
+            assert len(fila["obra_social"]) <= 30
+            assert fila["obra_social_completo"]
+    cuellos = await _get(cliente, gerente, "/api/bi/cuellos")
+    assert all(f["obra_social_completo"] for f in cuellos["series"]["estancados"])
+
+
+async def test_solo_el_mes_del_corte_es_parcial(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    pulso = await _get(cliente, gerente, "/api/bi/pulso")
+    corte = pulso["meta"]["corte"]  # 2026-12-14: diciembre no está completo
+    mes_corte = corte[:7]
+    for serie in ("ingresos_finalizados", "caja_mensual"):
+        parciales = [f["mes"] for f in pulso["series"][serie] if f["parcial"]]
+        assert parciales == [mes_corte], serie
+    cuellos = await _get(cliente, gerente, "/api/bi/cuellos")
+    assert {f["mes"] for f in cuellos["series"]["abiertos_por_mes"] if f["parcial"]} == {mes_corte}
+
+    meses = await _get(cliente, gerente, "/api/bi/plata", nivel="mes", anio_padre=2026, trimestre_padre=4)
+    assert {f["periodo"] for f in meses["series"]["caja"] if f["parcial"]} == {mes_corte}
+    anios = await _get(cliente, gerente, "/api/bi/plata")
+    assert not any(f["parcial"] for f in anios["series"]["caja"])
+
+
+async def test_razon_familiar_clinica(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    datos = await _get(cliente, gerente, "/api/bi/diagnostico")
+    sospecha = {f["tipo_sospecha"]: f for f in datos["series"]["por_sospecha"]}
+    razon = _kpi(datos, "razon_familiar_clinica")
+    assert razon == pytest.approx(sospecha["Familiar"]["tasa"] / sospecha["Clínica"]["tasa"], abs=0.1)
+    assert razon > 1
+    # Sin finalizados en el año: el denominador es 0 y la razón no existe.
+    vacio = await _get(cliente, gerente, "/api/bi/diagnostico", anio=2099)
+    assert _kpi(vacio, "razon_familiar_clinica") is None
+
+
+async def test_etl_ultima_corrida(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    datos = await _get(cliente, gerente, "/api/bi/etl")
+    assert datos["corte"] == (await _get(cliente, gerente, "/api/bi/pulso"))["meta"]["corte"]
+    assert [v["nro"] for v in datos["validaciones"]] == list(range(1, 12))
+    assert all(v["ok"] and v["descripcion"] for v in datos["validaciones"])
+    assert datos["duracion_s"] is not None and datos["duracion_s"] > 0
+    tablas = {t["tabla"]: t for t in datos["tablas"]}
+    assert tablas["fact_estudio"]["tipo"] == "hecho"
+    assert tablas["dim_obra_social"]["tipo"] == "dimension"
+    assert tablas["fact_estudio"]["filas"] == await _sql("SELECT count(*) FROM fact_estudio")

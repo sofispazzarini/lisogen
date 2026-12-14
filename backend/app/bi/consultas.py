@@ -5,6 +5,7 @@ Seguridad: el texto SQL se arma únicamente con fragmentos constantes de este m�
 diccionarios fijos a partir de un Literal ya validado); todo valor que viene del request va como parámetro
 enlazado. Por eso los `noqa: S608`."""
 
+import calendar
 from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
@@ -14,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.bi.schemas import Kpi, Meta
+from app.domain.errores import ErrorNegocio
 
 TIPO_CUPON = 4  # dim_tipo_movimiento (app/etl/estaticas.py)
 TIPO_PERDIDA = 5
@@ -100,6 +102,20 @@ def _coma(x: Any, decimales: int = 1) -> str:
     return f"{float(x):.{decimales}f}".replace(".", ",")
 
 
+def _marcar_parcial(
+    filas: list[dict[str, Any]], clave: str, fecha_corte: date | None
+) -> list[dict[str, Any]]:
+    """`parcial` = la fila es el mes del corte y el corte no es su último día (el mes no está completo)."""
+    mes_corte = None
+    if fecha_corte is not None:
+        ultimo = calendar.monthrange(fecha_corte.year, fecha_corte.month)[1]
+        if fecha_corte.day != ultimo:
+            mes_corte = f"{fecha_corte:%Y-%m}"
+    for fila in filas:
+        fila["parcial"] = fila[clave] == mes_corte
+    return filas
+
+
 def _contexto_anio(f: Filtros, base: str) -> str:
     return f"{base} · {f.anio}" if f.anio is not None else base
 
@@ -126,7 +142,8 @@ async def filtros(conn: AsyncConnection) -> dict[str, Any]:
         ),
         "obras_sociales": await _filas(
             conn,
-            "SELECT obra_social_key AS key, obra_social AS etiqueta, tipo_cobertura AS tipo "
+            "SELECT obra_social_key AS key, nombre_corto AS etiqueta, obra_social AS obra_social_completo, "
+            "tipo_cobertura AS tipo "
             "FROM dim_obra_social WHERE obra_social_key <> 0 ORDER BY obra_social_key",
             {},
         ),
@@ -194,9 +211,10 @@ async def pulso(conn: AsyncConnection, f: Filtros, fecha_corte: date | None) -> 
         ),
     ]
     series = {
-        "ingresos_finalizados": await _filas(
-            conn,
-            f"""
+        "ingresos_finalizados": _marcar_parcial(
+            await _filas(
+                conn,
+                f"""
             WITH i AS (SELECT f.fecha_alta_key / 100 AS am, count(*) AS n FROM fact_estudio f
                        WHERE {alta} GROUP BY 1),
                  t AS (SELECT f.fecha_fin_key / 100 AS am, count(*) AS n FROM fact_estudio f
@@ -205,7 +223,10 @@ async def pulso(conn: AsyncConnection, f: Filtros, fecha_corte: date | None) -> 
                    coalesce(i.n, 0) AS ingresados, coalesce(t.n, 0) AS finalizados
             FROM i FULL JOIN t USING (am) ORDER BY am
             """,  # noqa: S608
-            {**p_alta, **p_fin},
+                {**p_alta, **p_fin},
+            ),
+            "mes",
+            fecha_corte,
         ),
         "interno_externo": await _filas(
             conn,
@@ -218,16 +239,20 @@ async def pulso(conn: AsyncConnection, f: Filtros, fecha_corte: date | None) -> 
             """,  # noqa: S608
             p_fin,
         ),
-        "caja_mensual": await _filas(
-            conn,
-            f"""
+        "caja_mensual": _marcar_parcial(
+            await _filas(
+                conn,
+                f"""
             SELECT to_char(d.fecha, 'YYYY-MM') AS mes, round(sum(m.monto_usd), 2) AS caja
             FROM fact_movimiento_financiero m
             JOIN dim_tipo_movimiento t USING (tipo_mov_key)
             JOIN dim_fecha d ON d.fecha_key = m.fecha_key
             WHERE t.naturaleza = 'Ingreso' AND {mov} GROUP BY 1 ORDER BY 1
             """,  # noqa: S608
-            p_mov,
+                p_mov,
+            ),
+            "mes",
+            fecha_corte,
         ),
     }
     return kpis, series
@@ -326,9 +351,10 @@ async def cuellos(
     series = {
         "dias_por_estado": await _filas(conn, _dias_por_estado(nivel, donde_etapa), p_etapa),
         # Pasos abiertos al último día de cada mes (el mes del corte, al día del corte).
-        "abiertos_por_mes": await _filas(
-            conn,
-            f"""
+        "abiertos_por_mes": _marcar_parcial(
+            await _filas(
+                conn,
+                f"""
             WITH meses AS (
               SELECT DISTINCT ON (d.anio, d.mes_numero)
                      d.fecha_key AS fin_key, to_char(d.fecha, 'YYYY-MM') AS mes
@@ -346,17 +372,20 @@ async def cuellos(
             GROUP BY m.mes, e.etapa
             ORDER BY m.mes, min(e.orden)
             """,  # noqa: S608
-            {
-                **p_sin_anio,
-                **({"anio": f.anio} if f.anio is not None else {}),
-                "corte_key": int(f"{fecha_corte:%Y%m%d}") if fecha_corte else 0,
-            },
+                {
+                    **p_sin_anio,
+                    **({"anio": f.anio} if f.anio is not None else {}),
+                    "corte_key": int(f"{fecha_corte:%Y%m%d}") if fecha_corte else 0,
+                },
+            ),
+            "mes",
+            fecha_corte,
         ),
         "estancados": await _filas(
             conn,
             f"""
             SELECT p.codigo_estudio, e.estado, e.responsable, round(p.dias_en_estado, 1) AS dias,
-                   o.obra_social, pa.patologia
+                   o.nombre_corto AS obra_social, o.obra_social AS obra_social_completo, pa.patologia
             FROM fact_paso_estado p
             JOIN dim_estado e USING (estado_key)
             JOIN dim_obra_social o USING (obra_social_key)
@@ -381,6 +410,7 @@ async def plata(
     nivel: NivelPlata,
     anio_padre: int | None,
     trimestre_padre: int | None,
+    fecha_corte: date | None = None,
 ) -> tuple[list[Kpi], dict]:
     hoy, p_hoy = f.donde("f", None)
     alta, p_alta = f.donde("f", ANIO_ALTA)
@@ -436,33 +466,40 @@ async def plata(
         donde_caja += " AND d.trimestre = :trimestre_padre"
         p_caja["trimestre_padre"] = trimestre_padre
     series = {
-        "caja": await _filas(
-            conn,
-            f"SELECT {PERIODO[nivel]} AS periodo, t.tipo, round(sum(m.monto_usd), 2) AS monto "
-            f"{ingresos}{donde_caja} GROUP BY 1, t.tipo ORDER BY 1, t.tipo",
-            p_caja,
+        "caja": _marcar_parcial(
+            await _filas(
+                conn,
+                f"SELECT {PERIODO[nivel]} AS periodo, t.tipo, round(sum(m.monto_usd), 2) AS monto "
+                f"{ingresos}{donde_caja} GROUP BY 1, t.tipo ORDER BY 1, t.tipo",
+                p_caja,
+            ),
+            "periodo",
+            # Sólo los meses pueden quedar parciales; año y trimestre se leen completos hasta el corte.
+            fecha_corte if nivel == "mes" else None,
         ),
         "deuda_por_os": await _filas(
             conn,
             f"""
-            SELECT o.obra_social, t.tramo, t.orden AS orden_tramo, round(sum(f.deuda_actual), 2) AS monto
+            SELECT o.nombre_corto AS obra_social, o.obra_social AS obra_social_completo, t.tramo,
+                   t.orden AS orden_tramo, round(sum(f.deuda_actual), 2) AS monto
             FROM fact_estudio f
             JOIN dim_obra_social o USING (obra_social_key)
             JOIN dim_tramo_deuda t ON t.tramo_key = f.tramo_deuda_key
             WHERE f.deuda_actual > 0 AND {hoy}
-            GROUP BY o.obra_social, t.tramo, t.orden ORDER BY o.obra_social, t.orden
+            GROUP BY o.nombre_corto, o.obra_social, t.tramo, t.orden ORDER BY o.obra_social, t.orden
             """,  # noqa: S608
             p_hoy,
         ),
         "rechazo_por_os": await _filas(
             conn,
             f"""
-            SELECT o.obra_social, count(*) AS estudios, sum(f.rechazado) AS rechazados,
+            SELECT o.nombre_corto AS obra_social, o.obra_social AS obra_social_completo,
+                   count(*) AS estudios, sum(f.rechazado) AS rechazados,
                    sum(f.reautorizado_judicial) AS reautorizados,
                    round(100.0 * sum(f.rechazado) / nullif(count(*), 0), 1) AS tasa
             FROM fact_estudio f JOIN dim_obra_social o USING (obra_social_key)
             WHERE f.obra_social_key > {OS_PARTICULAR} AND {alta}
-            GROUP BY o.obra_social ORDER BY tasa DESC NULLS LAST, o.obra_social
+            GROUP BY o.nombre_corto, o.obra_social ORDER BY tasa DESC NULLS LAST, o.obra_social
             """,  # noqa: S608
             p_alta,
         ),
@@ -619,6 +656,18 @@ async def diagnostico(
         ),
         p_alta,
     )
+    # Cuántas veces más positivos encuentra la sospecha familiar que la clínica (tasas sin redondear).
+    razon = await conn.scalar(
+        text(
+            "SELECT round(CAST((1.0 * sum(f.positivo) FILTER (WHERE pe.tipo_sospecha = 'Familiar') "  # noqa: S608
+            "/ nullif(sum(f.finalizado) FILTER (WHERE pe.tipo_sospecha = 'Familiar'), 0)) "
+            "/ nullif(1.0 * sum(f.positivo) FILTER (WHERE pe.tipo_sospecha = 'Clínica') "
+            "/ nullif(sum(f.finalizado) FILTER (WHERE pe.tipo_sospecha = 'Clínica'), 0), 0) AS numeric), 1) "
+            "FROM fact_estudio f JOIN dim_perfil_estudio pe USING (perfil_key) "
+            f"WHERE f.finalizado = 1 AND {fin}"
+        ),
+        p_fin,
+    )
     kpis = [
         Kpi(
             id="positividad",
@@ -640,6 +689,13 @@ async def diagnostico(
             valor=int(familiares or 0),
             unidad="estudios",
             contexto=_contexto_anio(f, "ingresados"),
+        ),
+        Kpi(
+            id="razon_familiar_clinica",
+            titulo="Sospecha familiar vs clínica",
+            valor=_valor(razon),
+            unidad="veces",
+            contexto=_contexto_anio(f, "positividad familiar / positividad clínica, finalizados"),
         ),
     ]
     tasa = "round(100.0 * sum(f.positivo) / nullif(sum(f.finalizado), 0), 1)"
@@ -678,3 +734,31 @@ async def diagnostico(
         ),
     }
     return kpis, series
+
+
+# ---------------------------------------------------------------------------------------------------------
+# /etl
+# ---------------------------------------------------------------------------------------------------------
+
+
+async def etl(conn: AsyncConnection) -> dict[str, Any]:
+    """Última corrida del ETL: corte, ejecución, duración, filas por tabla y validaciones."""
+    fila = await _fila(
+        conn,
+        "SELECT (corte AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS corte, ejecutado, "
+        "duracion_s, filas, validaciones FROM etl_corrida ORDER BY ejecutado DESC LIMIT 1",
+        {},
+    )
+    if not fila:
+        raise ErrorNegocio("DW_NO_DISPONIBLE", "El DW no tiene ninguna corrida del ETL.", status=503)
+    tablas = [
+        {"tabla": t, "tipo": "hecho" if t.startswith("fact_") else "dimension", "filas": n}
+        for t, n in sorted(fila["filas"].items(), key=lambda x: (not x[0].startswith("fact_"), -x[1]))
+    ]
+    return {
+        "corte": fila["corte"],
+        "ejecutado": fila["ejecutado"],
+        "duracion_s": fila["duracion_s"],
+        "tablas": tablas,
+        "validaciones": fila["validaciones"] or [],
+    }

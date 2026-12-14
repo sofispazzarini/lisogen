@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { reintentos } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
 
 const TODOS = 'todos'
 const { comunes, hayFiltros, poner, limpiar, opciones, cargarOpciones } = useFiltros()
 
-onMounted(() => {
-  cargarOpciones().catch(() => undefined) // si el DW no responde, cada página ya muestra el aviso
-})
+function traerOpciones(): void {
+  cargarOpciones().catch(() => undefined) // si el DW no responde, BiLayout muestra el aviso
+}
+onMounted(traerOpciones)
+watch(reintentos, traerOpciones)
 
 const selectores = computed(() => [
   {
@@ -30,7 +33,7 @@ const selectores = computed(() => [
     etiqueta: 'Obra Social',
     todos: 'Todas las coberturas',
     valor: comunes.value.obra_social_key,
-    items: (opciones.value?.obras_sociales ?? []).map((o) => ({ valor: String(o.key), texto: o.etiqueta })),
+    items: (opciones.value?.obras_sociales ?? []).map((o) => ({ valor: String(o.key), texto: o.obra_social_completo })),
   },
 ])
 

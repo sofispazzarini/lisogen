@@ -8,7 +8,7 @@ import GraficoCard from '../components/GraficoCard.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
-import { entero, pct, periodo, periodoCorto, usd } from '../formato'
+import { conNota, entero, notaParcial, pct, periodo, periodoCorto, usd } from '../formato'
 
 const { comunes, opcion, numero, poner } = useFiltros()
 const nivel = computed(() => opcion('nivel', ['anio', 'trimestre', 'mes'] as const, 'anio'))
@@ -26,9 +26,9 @@ const usdFmt = (v: number | null) => usd(v)
 /** Pivot de la caja: una columna por tipo de ingreso, períodos en orden cronológico (como vienen). */
 const TIPOS = ['Pago paciente', 'Cobertura OS']
 const caja = computed(() => {
-  const porPeriodo = new Map<string, Record<string, number | string>>()
+  const porPeriodo = new Map<string, Record<string, number | string | boolean>>()
   for (const f of series.value?.caja ?? []) {
-    const fila = porPeriodo.get(f.periodo) ?? { periodo: f.periodo }
+    const fila = porPeriodo.get(f.periodo) ?? { periodo: f.periodo, parcial: f.parcial }
     const i = TIPOS.indexOf(f.tipo)
     fila[`t${i < 0 ? TIPOS.length : i}`] = f.monto
     porPeriodo.set(f.periodo, fila)
@@ -67,7 +67,7 @@ const tramos = computed(() => {
 const deuda = computed(() => {
   const porOs = new Map<string, Record<string, number | string>>()
   for (const f of series.value?.deuda_por_os ?? []) {
-    const fila = porOs.get(f.obra_social) ?? { obra_social: f.obra_social, total: 0 }
+    const fila = porOs.get(f.obra_social) ?? { obra_social: f.obra_social, obra_social_completo: f.obra_social_completo, total: 0 }
     fila[`r${f.orden_tramo}`] = f.monto
     fila.total = Number(fila.total) + f.monto
     porOs.set(f.obra_social, fila)
@@ -87,7 +87,10 @@ const alertaDeuda90 = computed(() => {
 
 const lecturaCaja = computed(() => {
   const que = { anio: 'por año', trimestre: 'por trimestre', mes: 'por mes' }[nivel.value]
-  return `Ingresos ${que}: pagos de Pacientes y cobertura de Obras Sociales.${nivel.value === 'mes' ? '' : ' Tocá una barra para abrirla.'}`
+  return conNota(
+    `Ingresos ${que}: pagos de Pacientes y cobertura de Obras Sociales.${nivel.value === 'mes' ? '' : ' Tocá una barra para abrirla.'}`,
+    notaParcial(caja.value as { parcial?: boolean; periodo: string }[], (f: { periodo: string }) => f.periodo, datos.value?.meta.corte),
+  )
 })
 const lecturaDeuda = computed(() => {
   const k = kpi('deuda_90')
@@ -135,7 +138,8 @@ const lecturaCupones = computed(() => {
       <GraficoCard titulo="Deuda de Pacientes por Obra Social" :lectura="lecturaDeuda" :cargando="cargando" :error="mensajeError" :vacio="vacia(deuda)">
         <GraficoBarras
           :filas="deuda"
-          :etiqueta="(d) => d.obra_social"
+          :etiqueta="(d) => d.obra_social_completo"
+          :etiqueta-eje="(d) => d.obra_social"
           :series="seriesDeuda"
           :formato="usdFmt"
           apilado
@@ -145,7 +149,8 @@ const lecturaCupones = computed(() => {
       <GraficoCard titulo="Rechazo por Obra Social" :lectura="lecturaRechazo" :cargando="cargando" :error="mensajeError" :vacio="vacia(rechazo)">
         <GraficoBarras
           :filas="rechazo"
-          :etiqueta="(d) => d.obra_social"
+          :etiqueta="(d) => d.obra_social_completo"
+          :etiqueta-eje="(d) => d.obra_social"
           :series="[{ clave: 'tasa', nombre: 'Rechazo', color: INTERNO }]"
           :extras="[
             { clave: 'rechazados', nombre: 'Rechazados', valor: (d) => `${entero(d.rechazados)} de ${entero(d.estudios)}` },

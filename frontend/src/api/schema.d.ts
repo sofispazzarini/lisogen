@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bi/etl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etl
+         * @description Última corrida del ETL, para la pestaña "Cómo está hecho".
+         */
+        get: operations["etl_api_bi_etl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bi/filtros": {
         parameters: {
             query?: never;
@@ -2445,6 +2465,11 @@ export interface components {
             etapa: string;
             /** Mes */
             mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
         };
         /** FilaCajaMes */
         FilaCajaMes: {
@@ -2452,11 +2477,21 @@ export interface components {
             caja: number;
             /** Mes */
             mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
         };
         /** FilaCajaPeriodo */
         FilaCajaPeriodo: {
             /** Monto */
             monto: number;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
             /** Periodo */
             periodo: string;
             /** Tipo */
@@ -2484,6 +2519,8 @@ export interface components {
             monto: number;
             /** Obra Social */
             obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
             /** Orden Tramo */
             orden_tramo: number;
             /** Tramo */
@@ -2518,6 +2555,8 @@ export interface components {
             estado: string;
             /** Obra Social */
             obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
             /** Patologia */
             patologia: string;
             /** Responsable */
@@ -2538,6 +2577,11 @@ export interface components {
             ingresados: number;
             /** Mes */
             mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
         };
         /** FilaInternoExterno */
         FilaInternoExterno: {
@@ -2582,6 +2626,8 @@ export interface components {
             estudios: number;
             /** Obra Social */
             obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
             /** Reautorizados */
             reautorizados: number;
             /** Rechazados */
@@ -2612,6 +2658,18 @@ export interface components {
             tasa: number | null;
             /** Tipo Sospecha */
             tipo_sospecha: string;
+        };
+        /** FilasTabla */
+        FilasTabla: {
+            /** Filas */
+            filas: number;
+            /** Tabla */
+            tabla: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "hecho" | "dimension";
         };
         /** GenEstudio */
         GenEstudio: {
@@ -2973,6 +3031,8 @@ export interface components {
             etiqueta: string;
             /** Key */
             key: number;
+            /** Obra Social Completo */
+            obra_social_completo: string;
             /** Tipo */
             tipo: string;
         };
@@ -3356,6 +3416,25 @@ export interface components {
             meta: components["schemas"]["Meta"];
             series: components["schemas"]["SeriesDiagnostico"];
         };
+        /** RespuestaEtl */
+        RespuestaEtl: {
+            /**
+             * Corte
+             * Format: date
+             */
+            corte: string;
+            /** Duracion S */
+            duracion_s: number | null;
+            /**
+             * Ejecutado
+             * Format: date-time
+             */
+            ejecutado: string;
+            /** Tablas */
+            tablas: components["schemas"]["FilasTabla"][];
+            /** Validaciones */
+            validaciones: components["schemas"]["ValidacionEtl"][];
+        };
         /** RespuestaFiltros */
         RespuestaFiltros: {
             /** Anios */
@@ -3571,6 +3650,15 @@ export interface components {
             /** Nombre */
             nombre: string;
             rol: components["schemas"]["RolUsuario"];
+        };
+        /** ValidacionEtl */
+        ValidacionEtl: {
+            /** Descripcion */
+            descripcion: string;
+            /** Nro */
+            nro: number;
+            /** Ok */
+            ok: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -4544,6 +4632,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RespuestaDiagnostico"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    etl_api_bi_etl_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaEtl"];
                 };
             };
             /** @description Forbidden */

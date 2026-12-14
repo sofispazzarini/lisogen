@@ -8,7 +8,7 @@ import GraficoSerie from '../components/GraficoSerie.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
-import { dias, entero, pct, periodo, periodoCorto, usd } from '../formato'
+import { conNota, dias, entero, notaParcial, pct, periodo, periodoCorto, usd } from '../formato'
 
 const { comunes } = useFiltros()
 const { datos, cargando, mensajeError } = useBi(() => ({ ...comunes.value }), biApi.pulso)
@@ -25,11 +25,15 @@ const ingresos = computed(() => (series.value?.ingresos_finalizados ?? []).map((
 const internoExterno = computed(() => series.value?.interno_externo ?? [])
 const caja = computed(() => series.value?.caja_mensual ?? [])
 
+const corte = computed(() => datos.value?.meta.corte)
 const lecturaIngresos = computed(() => {
   const ultimo = ingresos.value.at(-1)
-  return ultimo
-    ? `En ${periodo(ultimo.mes)} ingresaron ${entero(ultimo.ingresados)} estudios y finalizaron ${entero(ultimo.finalizados)}.`
-    : null
+  return conNota(
+    ultimo
+      ? `En ${periodo(ultimo.mes)} ingresaron ${entero(ultimo.ingresados)} estudios y finalizaron ${entero(ultimo.finalizados)}.`
+      : null,
+    notaParcial(ingresos.value, (f: { mes: string }) => f.mes, corte.value),
+  )
 })
 const lecturaInternoExterno = computed(() => {
   const k = kpi('pct_externo')
@@ -39,7 +43,10 @@ const lecturaInternoExterno = computed(() => {
 })
 const lecturaCaja = computed(() => {
   const mejor = [...caja.value].sort((a, b) => b.caja - a.caja)[0]
-  return mejor ? `El mejor mes fue ${periodo(mejor.mes)}, con ${usd(mejor.caja)} de ingresos.` : null
+  return conNota(
+    mejor ? `El mejor mes fue ${periodo(mejor.mes)}, con ${usd(mejor.caja)} de ingresos.` : null,
+    notaParcial(caja.value, (f: { mes: string }) => f.mes, corte.value),
+  )
 })
 </script>
 

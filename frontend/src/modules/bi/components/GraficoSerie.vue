@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** Serie de tiempo (líneas o área apilada) con Unovis + ChartContainer. Las filas llegan en orden cronológico
- *  y con una columna `periodo`; el tooltip muestra los valores ya formateados. */
-import { VisArea, VisAxis, VisLine, VisXYContainer } from '@unovis/vue'
+ *  y con una columna `periodo`; el tooltip muestra los valores ya formateados. En las líneas, el mes del corte
+ *  (`parcial`, lo marca la API) se dibuja con un punto hueco: el mes todavía no terminó. */
+import { VisArea, VisAxis, VisLine, VisScatter, VisXYContainer } from '@unovis/vue'
 import { computed } from 'vue'
 import { ChartContainer, ChartCrosshair, ChartTooltip, ChartTooltipContent, componentToString, type ChartConfig } from '@/components/ui/chart'
 import { eje, periodo, periodoCorto } from '../formato'
@@ -59,7 +60,19 @@ function tooltip(d: Fila): string {
     <ChartContainer :config="config" class="aspect-auto" :style="{ height: `${alto}px` }" cursor>
       <VisXYContainer :data="filas" :height="alto" :padding="{ top: 8 }">
         <VisArea v-if="tipo === 'area'" :x="(_d: Fila, i: number) => i" :y="y" :color="colores" :opacity="0.85" />
-        <VisLine v-else :x="(_d: Fila, i: number) => i" :y="y" :color="colores" :line-width="2.5" />
+        <template v-else>
+          <VisLine :x="(_d: Fila, i: number) => i" :y="y" :color="colores" :line-width="2.5" />
+          <VisScatter
+            v-for="s in series"
+            :key="s.clave"
+            :x="(_d: Fila, i: number) => i"
+            :y="(d: Fila) => d[s.clave] ?? 0"
+            :size="(d: Fila) => (d.parcial ? 11 : 0)"
+            color="var(--card)"
+            :stroke-color="s.color"
+            :stroke-width="2.5"
+          />
+        </template>
         <VisAxis type="x" :tick-values="ticks" :tick-format="etiquetaEje" :tick-line="false" :domain-line="false" :grid-line="false" />
         <VisAxis type="y" :tick-format="(v: number | Date) => eje(formato)(Number(v))" :num-ticks="4" :tick-line="false" :domain-line="false" />
         <ChartTooltip />

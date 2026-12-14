@@ -89,7 +89,7 @@ onBeforeUnmount(() => mapa?.remove())
     <div class="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
       <span>Tasa de reextracción:</span>
       <span v-for="(c, i) in ['menos de 3 %', '3 a 7 %', '7 a 12 %', '12 % o más']" :key="c" class="inline-flex items-center gap-1">
-        <span class="inline-block size-3 rounded-full" :style="{ background: ESCALA_MAPA[i] }"></span>{{ c }}
+        <span class="ring-foreground/40 inline-block size-3 rounded-full ring-1" :style="{ background: ESCALA_MAPA[i] }"></span>{{ c }}
       </span>
       <span>· Radio: cantidad de estudios</span>
     </div>

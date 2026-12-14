@@ -52,7 +52,8 @@ CREATE TABLE dim_obra_social (
   obra_social_key       int PRIMARY KEY,
   obra_social_id        int,
   tipo_cobertura        varchar(30),
-  obra_social           varchar(120)
+  obra_social           varchar(120),
+  nombre_corto          varchar(30)
 );
 
 CREATE TABLE dim_centro_extraccion (
@@ -166,3 +167,6 @@ CREATE TABLE IF NOT EXISTS etl_corrida (
   ejecutado  timestamptz NOT NULL DEFAULT now(),
   filas      jsonb       NOT NULL
 );
+-- Agregadas después (la tabla no se recrea): resultado de las 11 validaciones y duración de la corrida.
+ALTER TABLE etl_corrida ADD COLUMN IF NOT EXISTS validaciones jsonb;
+ALTER TABLE etl_corrida ADD COLUMN IF NOT EXISTS duracion_s numeric(8,2);

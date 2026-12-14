@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { biApi } from '../api'
-import { CATEGORIAS, INTERNO } from '../colores'
+import { INTERNO } from '../colores'
 import GraficoBarras from '../components/GraficoBarras.vue'
 import GraficoCard from '../components/GraficoCard.vue'
+import ComparacionSospecha from '../components/ComparacionSospecha.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
-import { decimal, entero, pct } from '../formato'
+import { entero, pct } from '../formato'
 
 const { comunes, opcion, poner } = useFiltros()
 const nivelPatologia = computed(() => opcion('nivel_patologia', ['grupo', 'patologia'] as const, 'grupo'))
@@ -33,13 +34,15 @@ const lecturaPositividad = computed(() => {
   const top = positividad.value[0]
   return top ? `${top.etiqueta} tiene la positividad más alta: ${pct(top.tasa)} (${entero(top.positivos)} de ${entero(top.finalizados)}).` : null
 })
-/** Cociente de dos tasas que ya vienen calculadas (sólo para el texto de lectura). */
-const lecturaSospecha = computed(() => {
-  const fam = porSospecha.value.find((f) => f.tipo_sospecha === 'Familiar')
-  const cli = porSospecha.value.find((f) => f.tipo_sospecha === 'Clínica')
-  if (!fam?.tasa || !cli?.tasa) return null
-  return `El cribado familiar rinde ${decimal(fam.tasa / cli.tasa)} veces más: ${pct(fam.tasa)} de positivos contra ${pct(cli.tasa)} por sospecha clínica.`
+/** La razón la calcula la API (KPI razon_familiar_clinica); no se muestra en la fila de KPIs. */
+const razon = computed(() => {
+  const v = kpis.value.find((k) => k.id === 'razon_familiar_clinica')?.valor
+  return typeof v === 'number' ? v : null
 })
+const kpisVisibles = computed(() => kpis.value.filter((k) => k.id !== 'razon_familiar_clinica'))
+const lecturaSospecha = computed(() =>
+  razon.value !== null ? `Positividad de los estudios finalizados según por qué se pidió el estudio.` : null,
+)
 const lecturaDerivaciones = computed(() => {
   const top = derivaciones.value[0]
   return top ? `${top.etiqueta} deriva más estudios (${entero(top.estudios)}).` : null
@@ -53,7 +56,7 @@ const lecturaDerivaciones = computed(() => {
       <p class="text-muted-foreground">Positividad por patología y por tipo de sospecha, y quién deriva los estudios.</p>
     </div>
     <div class="grid gap-4 sm:grid-cols-3">
-      <KpiCard v-for="k in kpis" :key="k.id" :kpi="k" />
+      <KpiCard v-for="k in kpisVisibles" :key="k.id" :kpi="k" />
     </div>
     <div class="grid gap-4 lg:grid-cols-2">
       <GraficoCard titulo="Positividad" :lectura="lecturaPositividad" :cargando="cargando" :error="mensajeError" :vacio="vacia(positividad)">
@@ -80,16 +83,14 @@ const lecturaDerivaciones = computed(() => {
           horizontal
         />
       </GraficoCard>
-      <GraficoCard titulo="Positividad según tipo de sospecha" :lectura="lecturaSospecha" :cargando="cargando" :error="mensajeError" :vacio="vacia(porSospecha)">
-        <GraficoBarras
-          :filas="porSospecha"
-          :etiqueta="(d) => d.tipo_sospecha"
-          :series="[{ clave: 'tasa', nombre: 'Positividad', color: CATEGORIAS[2]! }]"
-          :extras="[{ clave: 'positivos', nombre: 'Positivos', valor: (d) => `${entero(d.positivos)} de ${entero(d.finalizados)}` }]"
-          :formato="pct"
-          :alto="200"
-          horizontal
-        />
+      <GraficoCard
+        titulo="Sospecha familiar contra clínica"
+        :lectura="lecturaSospecha"
+        :cargando="cargando"
+        :error="mensajeError"
+        :vacio="vacia(porSospecha)"
+      >
+        <ComparacionSospecha :filas="porSospecha" :razon="razon" />
       </GraficoCard>
       <GraficoCard titulo="Derivaciones" :lectura="lecturaDerivaciones" :cargando="cargando" :error="mensajeError" :vacio="vacia(derivaciones)" ancho>
         <template #acciones>

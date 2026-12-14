@@ -87,6 +87,41 @@ export function eje(formato: (v: number | null) => string): (v: number | null) =
   return formato
 }
 
+/** "Dic 2026 llega hasta el 14/12." si alguna fila es el mes del corte sin terminar (`parcial`, de la API). */
+export function notaParcial(
+  filas: readonly { parcial?: boolean }[],
+  periodoDe: (f: never) => string,
+  corte: string | null | undefined,
+): string | null {
+  const fila = filas.find((f) => f.parcial)
+  if (!fila || !corte) return null
+  const p = periodo(periodoDe(fila as never))
+  const [, mes, dia] = corte.slice(0, 10).split('-')
+  return `${p.charAt(0).toUpperCase()}${p.slice(1)} llega hasta el ${dia}/${mes}.`
+}
+
+const FECHA_HORA = new Intl.DateTimeFormat('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+/** Instante ISO → "14/12/2026 18:19" en hora argentina. */
+export function fechaHora(iso: string | null | undefined): string {
+  if (!iso) return SIN_DATO
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? SIN_DATO : FECHA_HORA.format(d).replace(',', '')
+}
+
+/** Une la lectura de un gráfico con una nota (la del mes parcial). */
+export function conNota(lectura: string | null, nota: string | null): string | null {
+  return [lectura, nota].filter(Boolean).join(' ') || null
+}
+
 /** Corta etiquetas largas para los ejes (el tooltip muestra el texto completo). */
 export function corto(texto: string, max = 26): string {
   return texto.length > max ? `${texto.slice(0, max - 1)}…` : texto

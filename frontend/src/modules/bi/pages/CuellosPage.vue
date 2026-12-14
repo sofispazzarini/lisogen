@@ -11,7 +11,7 @@ import GraficoSerie from '../components/GraficoSerie.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
-import { dias, entero, periodo } from '../formato'
+import { conNota, dias, entero, notaParcial, periodo } from '../formato'
 import type { FilaDiasEstado } from '../tipos'
 
 const { comunes, opcion, texto, poner } = useFiltros()
@@ -31,9 +31,9 @@ const estancados = computed(() => series.value?.estancados ?? [])
 /** Pivot: {mes, etapa, cantidad} → una fila por mes con una columna por etapa (en el orden de la API). */
 const etapas = computed(() => [...new Set((series.value?.abiertos_por_mes ?? []).map((f) => f.etapa))])
 const abiertos = computed(() => {
-  const porMes = new Map<string, Record<string, number | string>>()
+  const porMes = new Map<string, Record<string, number | string | boolean>>()
   for (const f of series.value?.abiertos_por_mes ?? []) {
-    const fila = porMes.get(f.mes) ?? { periodo: f.mes }
+    const fila = porMes.get(f.mes) ?? { periodo: f.mes, parcial: f.parcial }
     fila[`e${etapas.value.indexOf(f.etapa)}`] = f.cantidad
     porMes.set(f.mes, fila)
   }
@@ -66,7 +66,12 @@ const lecturaAbiertos = computed(() => {
   if (!ultimo) return null
   const [clave] = seriesAbiertos.value.map((s) => s.clave).sort((a, b) => Number(ultimo[b] ?? 0) - Number(ultimo[a] ?? 0))
   const s = seriesAbiertos.value.find((x) => x.clave === clave)
-  return s ? `Al cierre de ${periodo(String(ultimo.periodo))}, la etapa con más estudios abiertos es ${s.nombre} (${entero(Number(ultimo[s.clave]))}).` : null
+  return conNota(
+    s
+      ? `Al cierre de ${periodo(String(ultimo.periodo))}, la etapa con más estudios abiertos es ${s.nombre} (${entero(Number(ultimo[s.clave]))}).`
+      : null,
+    notaParcial(abiertos.value as { parcial?: boolean; periodo: string }[], (f: { periodo: string }) => f.periodo, datos.value?.meta.corte),
+  )
 })
 const alertaEstancados = computed(() => {
   const k = kpis.value.find((x) => x.id === 'estancados_hoy')
@@ -111,6 +116,7 @@ const alertaEstancados = computed(() => {
               { nombre: 'Externo: p90', color: claro(EXTERNO) },
             ]"
             :formato="dias"
+            etiqueta-clave="p90"
             :largo-etiqueta="30"
             :clicable="nivel === 'etapa'"
             horizontal
@@ -153,7 +159,7 @@ const alertaEstancados = computed(() => {
               <TableCell>{{ f.estado }}</TableCell>
               <TableCell><Badge variant="secondary">{{ f.responsable }}</Badge></TableCell>
               <TableCell class="text-alerta text-right font-semibold tabular-nums">{{ dias(f.dias) }}</TableCell>
-              <TableCell>{{ f.obra_social }}</TableCell>
+              <TableCell :title="f.obra_social_completo">{{ f.obra_social }}</TableCell>
               <TableCell>{{ f.patologia }}</TableCell>
             </TableRow>
           </TableBody>

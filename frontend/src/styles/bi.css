@@ -51,6 +51,24 @@
   --chart-alerta: var(--color-urgente);
 }
 
+/* Unovis inyecta (global, al cargarse) su copia del CSS de Leaflet con `.leaflet-overlay-pane{z-index:1}` y
+   `.leaflet-top,.leaflet-bottom{z-index:1}`: los círculos y los controles quedarían debajo de los tiles. Se
+   restauran los valores de leaflet.css, con más especificidad, para todos los mapas de la app. */
+.leaflet-container .leaflet-overlay-pane {
+  z-index: 400;
+}
+.leaflet-container .leaflet-top,
+.leaflet-container .leaflet-bottom {
+  z-index: 1000;
+}
+
+/* Mapa en modo oscuro: los tiles de OpenStreetMap se invierten para no encandilar (los círculos no). */
+@media (prefers-color-scheme: dark) {
+  .bi-raiz .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --chart-2: #e3a94a;

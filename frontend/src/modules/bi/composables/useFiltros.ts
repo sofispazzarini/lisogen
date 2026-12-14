@@ -3,6 +3,7 @@
 import { computed, shallowRef } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { biApi } from '../api'
+import { dwCaido, tipoError } from './useBi'
 import type { FiltrosComunes, RespuestaFiltros } from '../tipos'
 
 export const COMUNES = ['anio', 'patologia_key', 'obra_social_key'] as const
@@ -70,6 +71,10 @@ export function useFiltros() {
       .filtros()
       .then((r) => {
         opciones.value = r
+      })
+      .catch((e: unknown) => {
+        if (tipoError(e) === 'dw') dwCaido.value = true
+        throw e
       })
       .finally(() => {
         pedido = null

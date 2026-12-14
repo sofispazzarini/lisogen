@@ -21,6 +21,7 @@ from app.bi.db import ConexionDW
 from app.bi.schemas import (
     RespuestaCuellos,
     RespuestaDiagnostico,
+    RespuestaEtl,
     RespuestaFiltros,
     RespuestaLogistica,
     RespuestaPlata,
@@ -84,7 +85,7 @@ async def plata(
     trimestre_padre: Annotated[int | None, Query(ge=1, le=4)] = None,
 ) -> RespuestaPlata:
     corte = await consultas.corte(conn)
-    kpis, series = await consultas.plata(conn, f, nivel, anio_padre, trimestre_padre)
+    kpis, series = await consultas.plata(conn, f, nivel, anio_padre, trimestre_padre, corte)
     meta = consultas.meta(corte, f, nivel, anio_padre=anio_padre, trimestre_padre=trimestre_padre)
     return RespuestaPlata.model_validate({"meta": meta, "kpis": kpis, "series": series})
 
@@ -116,3 +117,9 @@ async def diagnostico(
     return RespuestaDiagnostico.model_validate(
         {"meta": consultas.meta(corte, f, nivel), "kpis": kpis, "series": series}
     )
+
+
+@router.get("/etl", response_model=RespuestaEtl)
+async def etl(conn: ConexionDW) -> RespuestaEtl:
+    """Última corrida del ETL, para la pestaña "Cómo está hecho"."""
+    return RespuestaEtl.model_validate(await consultas.etl(conn))

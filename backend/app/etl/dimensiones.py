@@ -163,18 +163,21 @@ async def cargar_patologia(conn: AsyncConnection, fuente: Fuente) -> dict[int, i
 
 async def cargar_obra_social(conn: AsyncConnection, fuente: Fuente) -> dict[int, int]:
     tipos = _csv("obras_sociales.csv", "codigo_externo", "tipo_cobertura")
+    cortos = _csv("obras_sociales.csv", "codigo_externo", "nombre_corto")
     filas: list[dict[str, Any]] = [
         {
             "obra_social_key": 0,
             "obra_social_id": None,
             "tipo_cobertura": et.SIN_DATO,
             "obra_social": et.SIN_DATO,
+            "nombre_corto": et.SIN_DATO,
         },
         {
             "obra_social_key": OBRA_SOCIAL_PARTICULAR_KEY,
             "obra_social_id": None,
             "tipo_cobertura": "Particular",
             "obra_social": "Particular",
+            "nombre_corto": "Particular",
         },
     ]
     mapa: dict[int, int] = {}
@@ -185,6 +188,8 @@ async def cargar_obra_social(conn: AsyncConnection, fuente: Fuente) -> dict[int,
                 "obra_social_id": o["id"],
                 "tipo_cobertura": tipos.get(o["codigo_externo"] or "", SIN_CLASIFICAR),
                 "obra_social": o["nombre"],
+                # Para los ejes del tablero; sin sigla en ref/obras_sociales.csv, el nombre recortado.
+                "nombre_corto": cortos.get(o["codigo_externo"] or "") or o["nombre"][:30],
             }
         )
         mapa[o["id"]] = key

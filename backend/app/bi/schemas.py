@@ -2,7 +2,8 @@
 
 Montos en USD con 2 decimales, días con 1 decimal y tasas en porcentaje con 1 decimal (redondea el SQL)."""
 
-from datetime import date
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -39,7 +40,8 @@ class OpcionPatologia(BaseModel):
 
 class OpcionObraSocial(BaseModel):
     key: int
-    etiqueta: str
+    etiqueta: str  # nombre corto (ejes y selector cerrado)
+    obra_social_completo: str
     tipo: str
 
 
@@ -56,6 +58,7 @@ class FilaIngresos(BaseModel):
     mes: str
     ingresados: int
     finalizados: int
+    parcial: bool = False  # mes del corte sin terminar
 
 
 class FilaInternoExterno(BaseModel):
@@ -67,6 +70,7 @@ class FilaInternoExterno(BaseModel):
 class FilaCajaMes(BaseModel):
     mes: str
     caja: float
+    parcial: bool = False
 
 
 class SeriesPulso(BaseModel):
@@ -97,6 +101,7 @@ class FilaAbiertos(BaseModel):
     mes: str
     etapa: str
     cantidad: int
+    parcial: bool = False
 
 
 class FilaEstancado(BaseModel):
@@ -104,7 +109,8 @@ class FilaEstancado(BaseModel):
     estado: str
     responsable: str
     dias: float
-    obra_social: str
+    obra_social: str  # nombre corto
+    obra_social_completo: str
     patologia: str
 
 
@@ -125,10 +131,12 @@ class FilaCajaPeriodo(BaseModel):
     periodo: str
     tipo: str
     monto: float
+    parcial: bool = False  # sólo en nivel mes
 
 
 class FilaDeudaOS(BaseModel):
     obra_social: str
+    obra_social_completo: str
     tramo: str
     orden_tramo: int
     monto: float
@@ -136,6 +144,7 @@ class FilaDeudaOS(BaseModel):
 
 class FilaRechazoOS(BaseModel):
     obra_social: str
+    obra_social_completo: str
     estudios: int
     rechazados: int
     reautorizados: int
@@ -225,3 +234,26 @@ class SeriesDiagnostico(BaseModel):
 
 class RespuestaDiagnostico(RespuestaBase):
     series: SeriesDiagnostico
+
+
+# ---- /etl (pestaña "Cómo está hecho")
+
+
+class FilasTabla(BaseModel):
+    tabla: str
+    tipo: Literal["hecho", "dimension"]
+    filas: int
+
+
+class ValidacionEtl(BaseModel):
+    nro: int
+    descripcion: str
+    ok: bool
+
+
+class RespuestaEtl(BaseModel):
+    corte: date
+    ejecutado: datetime
+    duracion_s: float | None
+    tablas: list[FilasTabla]
+    validaciones: list[ValidacionEtl]
