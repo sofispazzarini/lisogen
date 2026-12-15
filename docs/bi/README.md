@@ -95,4 +95,3 @@ npm run lint && npm run typecheck && npm test && npm run build
 | `oscuro/*.png` | Las mismas pantallas con `prefers-color-scheme: dark` |
 
 Para imprimir: `docs/bi/capturas_imprimir.pdf` (A4 apaisado, las 8 capturas claras, una por página).
-Las láminas del modelo van a mano en `docs/bi/laminas/`.
