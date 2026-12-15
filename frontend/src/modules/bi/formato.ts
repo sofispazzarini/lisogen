@@ -100,22 +100,6 @@ export function notaParcial(
   return `${p.charAt(0).toUpperCase()}${p.slice(1)} llega hasta el ${dia}/${mes}.`
 }
 
-const FECHA_HORA = new Intl.DateTimeFormat('es-AR', {
-  timeZone: 'America/Argentina/Buenos_Aires',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-
-/** Instante ISO → "14/12/2026 18:19" en hora argentina. */
-export function fechaHora(iso: string | null | undefined): string {
-  if (!iso) return SIN_DATO
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? SIN_DATO : FECHA_HORA.format(d).replace(',', '')
-}
 
 /** Une la lectura de un gráfico con una nota (la del mes parcial). */
 export function conNota(lectura: string | null, nota: string | null): string | null {

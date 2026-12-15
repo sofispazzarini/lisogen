@@ -2,8 +2,7 @@
 
 Montos en USD con 2 decimales, días con 1 decimal y tasas en porcentaje con 1 decimal (redondea el SQL)."""
 
-from datetime import date, datetime
-from typing import Literal
+from datetime import date
 
 from pydantic import BaseModel
 
@@ -234,26 +233,3 @@ class SeriesDiagnostico(BaseModel):
 
 class RespuestaDiagnostico(RespuestaBase):
     series: SeriesDiagnostico
-
-
-# ---- /etl (pestaña "Cómo está hecho")
-
-
-class FilasTabla(BaseModel):
-    tabla: str
-    tipo: Literal["hecho", "dimension"]
-    filas: int
-
-
-class ValidacionEtl(BaseModel):
-    nro: int
-    descripcion: str
-    ok: bool
-
-
-class RespuestaEtl(BaseModel):
-    corte: date
-    ejecutado: datetime
-    duracion_s: float | None
-    tablas: list[FilasTabla]
-    validaciones: list[ValidacionEtl]

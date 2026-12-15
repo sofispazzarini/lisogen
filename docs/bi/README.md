@@ -91,7 +91,6 @@ npm run lint && npm run typecheck && npm test && npm run build
 | `03b-plata-mes.png` | Caja: 2026 › T4 por mes |
 | `04-logistica.png` | ¿Dónde se pierden muestras y turnos? |
 | `05-diagnostico.png` | ¿Qué encuentra el laboratorio? |
-| `06-modelo.png` | Cómo está hecho: camino del dato, última carga, validaciones y tablas |
 | `oscuro/*.png` | Las mismas pantallas con `prefers-color-scheme: dark` |
 
-Para imprimir: `docs/bi/capturas_imprimir.pdf` (A4 apaisado, las 8 capturas claras, una por página).
+Para imprimir: `docs/bi/capturas_imprimir.pdf` (A4 apaisado, las 7 capturas claras, una por página).

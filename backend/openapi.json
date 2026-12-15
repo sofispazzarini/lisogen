@@ -2555,33 +2555,6 @@
         "title": "FilaSospecha",
         "type": "object"
       },
-      "FilasTabla": {
-        "properties": {
-          "filas": {
-            "title": "Filas",
-            "type": "integer"
-          },
-          "tabla": {
-            "title": "Tabla",
-            "type": "string"
-          },
-          "tipo": {
-            "enum": [
-              "hecho",
-              "dimension"
-            ],
-            "title": "Tipo",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tabla",
-          "tipo",
-          "filas"
-        ],
-        "title": "FilasTabla",
-        "type": "object"
-      },
       "GenEstudio": {
         "properties": {
           "origen": {
@@ -4699,54 +4672,6 @@
         "title": "RespuestaDiagnostico",
         "type": "object"
       },
-      "RespuestaEtl": {
-        "properties": {
-          "corte": {
-            "format": "date",
-            "title": "Corte",
-            "type": "string"
-          },
-          "duracion_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duracion S"
-          },
-          "ejecutado": {
-            "format": "date-time",
-            "title": "Ejecutado",
-            "type": "string"
-          },
-          "tablas": {
-            "items": {
-              "$ref": "#/components/schemas/FilasTabla"
-            },
-            "title": "Tablas",
-            "type": "array"
-          },
-          "validaciones": {
-            "items": {
-              "$ref": "#/components/schemas/ValidacionEtl"
-            },
-            "title": "Validaciones",
-            "type": "array"
-          }
-        },
-        "required": [
-          "corte",
-          "ejecutado",
-          "duracion_s",
-          "tablas",
-          "validaciones"
-        ],
-        "title": "RespuestaEtl",
-        "type": "object"
-      },
       "RespuestaFiltros": {
         "properties": {
           "anios": {
@@ -5395,29 +5320,6 @@
           "apellido"
         ],
         "title": "UsuarioSalida",
-        "type": "object"
-      },
-      "ValidacionEtl": {
-        "properties": {
-          "descripcion": {
-            "title": "Descripcion",
-            "type": "string"
-          },
-          "nro": {
-            "title": "Nro",
-            "type": "integer"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "nro",
-          "descripcion",
-          "ok"
-        ],
-        "title": "ValidacionEtl",
         "type": "object"
       },
       "ValidationError": {
@@ -7068,63 +6970,6 @@
           }
         ],
         "summary": "Diagnostico",
-        "tags": [
-          "bi"
-        ]
-      }
-    },
-    "/api/bi/etl": {
-      "get": {
-        "description": "Última corrida del ETL, para la pestaña \"Cómo está hecho\".",
-        "operationId": "etl_api_bi_etl_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RespuestaEtl"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Etl",
         "tags": [
           "bi"
         ]

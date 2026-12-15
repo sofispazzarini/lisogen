@@ -16,14 +16,11 @@ const PESTANAS = [
   { nombre: 'bi-plata', texto: 'Plata' },
   { nombre: 'bi-logistica', texto: 'Logística y calidad' },
   { nombre: 'bi-diagnostico', texto: 'Diagnóstico' },
-  { nombre: 'bi-modelo', texto: 'Cómo está hecho' },
 ] as const
 
 const route = useRoute()
 const router = useRouter()
 const actual = computed(() => String(route.name ?? 'bi-pulso'))
-/** "Cómo está hecho" no se filtra: muestra la última carga completa del DW. */
-const conFiltros = computed(() => route.name !== 'bi-modelo')
 
 /** Al cambiar de pestaña se conservan los filtros comunes; el drill es propio de cada página. */
 function ir(nombre: string | number): void {
@@ -44,7 +41,7 @@ function ir(nombre: string | number): void {
             </template>
           </p>
         </div>
-        <FiltrosBi v-if="conFiltros" />
+        <FiltrosBi />
       </header>
       <Tabs :model-value="actual" @update:model-value="ir">
         <TabsList class="h-10">

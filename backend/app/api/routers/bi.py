@@ -21,7 +21,6 @@ from app.bi.db import ConexionDW
 from app.bi.schemas import (
     RespuestaCuellos,
     RespuestaDiagnostico,
-    RespuestaEtl,
     RespuestaFiltros,
     RespuestaLogistica,
     RespuestaPlata,
@@ -117,9 +116,3 @@ async def diagnostico(
     return RespuestaDiagnostico.model_validate(
         {"meta": consultas.meta(corte, f, nivel), "kpis": kpis, "series": series}
     )
-
-
-@router.get("/etl", response_model=RespuestaEtl)
-async def etl(conn: ConexionDW) -> RespuestaEtl:
-    """Última corrida del ETL, para la pestaña "Cómo está hecho"."""
-    return RespuestaEtl.model_validate(await consultas.etl(conn))

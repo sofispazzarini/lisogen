@@ -12,7 +12,6 @@ import type {
   RespuestaLogistica,
   RespuestaPlata,
   RespuestaPulso,
-  RespuestaEtl,
 } from './tipos'
 
 export const biApi = {
@@ -24,5 +23,4 @@ export const biApi = {
     ok(api.GET('/api/bi/logistica', { params: { query } })),
   diagnostico: (query: QueryDiagnostico): Promise<RespuestaDiagnostico> =>
     ok(api.GET('/api/bi/diagnostico', { params: { query } })),
-  etl: (): Promise<RespuestaEtl> => ok(api.GET('/api/bi/etl')),
 }

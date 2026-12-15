@@ -15,7 +15,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.bi.schemas import Kpi, Meta
-from app.domain.errores import ErrorNegocio
 
 TIPO_CUPON = 4  # dim_tipo_movimiento (app/etl/estaticas.py)
 TIPO_PERDIDA = 5
@@ -734,31 +733,3 @@ async def diagnostico(
         ),
     }
     return kpis, series
-
-
-# ---------------------------------------------------------------------------------------------------------
-# /etl
-# ---------------------------------------------------------------------------------------------------------
-
-
-async def etl(conn: AsyncConnection) -> dict[str, Any]:
-    """Última corrida del ETL: corte, ejecución, duración, filas por tabla y validaciones."""
-    fila = await _fila(
-        conn,
-        "SELECT (corte AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS corte, ejecutado, "
-        "duracion_s, filas, validaciones FROM etl_corrida ORDER BY ejecutado DESC LIMIT 1",
-        {},
-    )
-    if not fila:
-        raise ErrorNegocio("DW_NO_DISPONIBLE", "El DW no tiene ninguna corrida del ETL.", status=503)
-    tablas = [
-        {"tabla": t, "tipo": "hecho" if t.startswith("fact_") else "dimension", "filas": n}
-        for t, n in sorted(fila["filas"].items(), key=lambda x: (not x[0].startswith("fact_"), -x[1]))
-    ]
-    return {
-        "corte": fila["corte"],
-        "ejecutado": fila["ejecutado"],
-        "duracion_s": fila["duracion_s"],
-        "tablas": tablas,
-        "validaciones": fila["validaciones"] or [],
-    }
