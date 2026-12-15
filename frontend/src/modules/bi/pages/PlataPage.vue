@@ -4,7 +4,7 @@ import { biApi } from '../api'
 import { CATEGORIAS, INTERNO, tramo } from '../colores'
 import BarraDrill from '../components/BarraDrill.vue'
 import GraficoBarras from '../components/GraficoBarras.vue'
-import DonasTasa from '../components/DonasTasa.vue'
+import DonaCategorias from '../components/DonaCategorias.vue'
 import GraficoCard from '../components/GraficoCard.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
@@ -148,15 +148,16 @@ const lecturaCupones = computed(() => {
         />
       </GraficoCard>
       <GraficoCard titulo="Rechazo por Obra Social" :lectura="lecturaRechazo" :cargando="cargando" :error="mensajeError" :vacio="vacia(rechazo)">
-        <DonasTasa
+        <DonaCategorias
           v-if="rechazo.length <= 5"
           :filas="rechazo"
+          :valor="(d) => d.rechazados"
           :etiqueta="(d) => d.obra_social"
           :etiqueta-completa="(d) => d.obra_social_completo"
-          :tasa="(d) => d.tasa"
-          :detalle="(d) => `${entero(d.rechazados)} de ${entero(d.estudios)}`"
-          :extra="(d) => (d.reautorizados ? `${entero(d.reautorizados)} reautorizado${d.reautorizados === 1 ? '' : 's'}` : null)"
-          que-mide="rechazados"
+          :detalle="(d) =>
+            `Rechaza ${pct(d.tasa)} de ${entero(d.estudios)}` +
+            (d.reautorizados ? ` · ${entero(d.reautorizados)} reautorizado${d.reautorizados === 1 ? '' : 's'}` : '')"
+          unidad="rechazados"
         />
         <GraficoBarras
           v-else
