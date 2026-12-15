@@ -49,9 +49,7 @@ export function useBi<Q, T extends object>(
       const r = await cargar(q)
       if (id !== ultimo) return
       datos.value = r
-      // Las páginas traen el corte en meta; /etl, arriba de todo.
-      const conCorte = r as { meta?: { corte?: string | null }; corte?: string | null }
-      corteActual.value = (conCorte.meta ? conCorte.meta.corte : conCorte.corte) ?? null
+      corteActual.value = (r as { meta?: { corte?: string | null } }).meta?.corte ?? null
       dwCaido.value = false
     } catch (e) {
       if (id !== ultimo) return

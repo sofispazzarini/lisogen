@@ -6,6 +6,7 @@ import { INTERNO } from '../colores'
 import GraficoBarras from '../components/GraficoBarras.vue'
 import GraficoCard from '../components/GraficoCard.vue'
 import ComparacionSospecha from '../components/ComparacionSospecha.vue'
+import DonaCategorias from '../components/DonaCategorias.vue'
 import KpiCard from '../components/KpiCard.vue'
 import { useBi, vacia } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
@@ -74,7 +75,16 @@ const lecturaDerivaciones = computed(() => {
             <ToggleGroupItem value="patologia" data-nivel="patologia">Patología</ToggleGroupItem>
           </ToggleGroup>
         </template>
+        <DonaCategorias
+          v-if="positividad.length <= 5"
+          :filas="positividad"
+          :valor="(d) => d.positivos"
+          :etiqueta="(d) => d.etiqueta"
+          :detalle="(d) => `Positividad ${pct(d.tasa)} · ${entero(d.positivos)} de ${entero(d.finalizados)} finalizados`"
+          unidad="positivos"
+        />
         <GraficoBarras
+          v-else
           :filas="positividad"
           :etiqueta="(d) => d.etiqueta"
           :series="[{ clave: 'tasa', nombre: 'Positividad', color: INTERNO }]"

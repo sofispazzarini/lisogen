@@ -11,7 +11,6 @@ export type RespuestaCuellos = S['RespuestaCuellos']
 export type RespuestaPlata = S['RespuestaPlata']
 export type RespuestaLogistica = S['RespuestaLogistica']
 export type RespuestaDiagnostico = S['RespuestaDiagnostico']
-export type RespuestaEtl = S['RespuestaEtl']
 
 export type FilaDiasEstado = S['FilaDiasEstado']
 export type FilaEstancado = S['FilaEstancado']

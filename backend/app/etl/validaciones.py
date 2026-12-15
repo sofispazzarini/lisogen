@@ -12,7 +12,7 @@ TOLERANCIA_MIN = Decimal("0.01")
 TOLERANCIA_POR_PASO = Decimal("0.005")
 
 
-# Las 11 validaciones, tal como se muestran en la pestaña "Cómo está hecho" del tablero.
+# Las 11 validaciones; cada corrida las guarda (con su resultado) en etl_corrida.validaciones.
 VALIDACIONES: dict[int, str] = {
     1: "Todos los estados del historial están en dim_estado",
     2: "Ningún paso tiene días negativos",

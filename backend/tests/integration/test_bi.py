@@ -124,7 +124,7 @@ async def test_sin_rol_gerente_403(
     cliente: httpx.AsyncClient, session: AsyncSession, rol: RolUsuario
 ) -> None:
     otro = await factories.usuario(session, rol)
-    for ruta in ["/api/bi/filtros", "/api/bi/etl", *PAGINAS]:
+    for ruta in ["/api/bi/filtros", *PAGINAS]:
         r = await cliente.get(ruta, headers=headers(otro))
         assert r.status_code == 403, ruta
         assert r.json()["code"] == "SIN_PERMISO"
@@ -252,15 +252,3 @@ async def test_razon_familiar_clinica(cliente: httpx.AsyncClient, gerente: Usuar
     # Sin finalizados en el año: el denominador es 0 y la razón no existe.
     vacio = await _get(cliente, gerente, "/api/bi/diagnostico", anio=2099)
     assert _kpi(vacio, "razon_familiar_clinica") is None
-
-
-async def test_etl_ultima_corrida(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
-    datos = await _get(cliente, gerente, "/api/bi/etl")
-    assert datos["corte"] == (await _get(cliente, gerente, "/api/bi/pulso"))["meta"]["corte"]
-    assert [v["nro"] for v in datos["validaciones"]] == list(range(1, 12))
-    assert all(v["ok"] and v["descripcion"] for v in datos["validaciones"])
-    assert datos["duracion_s"] is not None and datos["duracion_s"] > 0
-    tablas = {t["tabla"]: t for t in datos["tablas"]}
-    assert tablas["fact_estudio"]["tipo"] == "hecho"
-    assert tablas["dim_obra_social"]["tipo"] == "dimension"
-    assert tablas["fact_estudio"]["filas"] == await _sql("SELECT count(*) FROM fact_estudio")
