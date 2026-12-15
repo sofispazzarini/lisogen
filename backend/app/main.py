@@ -13,6 +13,7 @@ from app.api.routers import (
     administrativo,
     auth,
     avisos,
+    bi,
     bioinformatico,
     gerente,
     integraciones,
@@ -61,6 +62,7 @@ for router in (
     bioinformatico.router,
     gerente.router,
     integraciones.router,
+    bi.router,
 ):
     app.include_router(router)
 

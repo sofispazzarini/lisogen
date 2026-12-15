@@ -94,7 +94,7 @@ function salir(): void {
         </div>
       </header>
 
-      <main class="contenido">
+      <main class="contenido" :class="{ 'contenido--ancho': route.meta.ancho === 'completo' }">
         <!-- La clave por path remonta la vista al pasar de /estudios/2 a /estudios/5: las vistas cargan
              sus datos al montarse (usarCarga) y, reutilizadas, mostraban el registro anterior. -->
         <RouterView :key="route.path" />
@@ -203,6 +203,7 @@ function salir(): void {
 .separador { margin: 0 6px; }
 .herramientas { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .contenido { flex: 1; width: 100%; max-width: var(--ancho-max); margin: 0 auto; padding: 44px 32px 56px; }
+.contenido--ancho { max-width: 1320px; } /* tablero de BI (meta.ancho = 'completo') */
 .pie { padding: 18px 16px 22px; text-align: center; font-size: 12px; color: var(--color-texto-suave); }
 
 /* Panel de perfil */

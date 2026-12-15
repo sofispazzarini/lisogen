@@ -254,6 +254,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bi/cuellos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cuellos */
+        get: operations["cuellos_api_bi_cuellos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/diagnostico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diagnostico */
+        get: operations["diagnostico_api_bi_diagnostico_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/etl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etl
+         * @description Última corrida del ETL, para la pestaña "Cómo está hecho".
+         */
+        get: operations["etl_api_bi_etl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/filtros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filtros
+         * @description Opciones de los selectores (sin la key 0, Sin dato).
+         */
+        get: operations["filtros_api_bi_filtros_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/logistica": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logistica */
+        get: operations["logistica_api_bi_logistica_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/plata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plata */
+        get: operations["plata_api_bi_plata_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bi/pulso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pulso */
+        get: operations["pulso_api_bi_pulso_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/cambiar-password": {
         parameters: {
             query?: never;
@@ -2332,6 +2457,220 @@ export interface components {
              */
             familiares?: components["schemas"]["FamiliarEntrada"][];
         };
+        /** FilaAbiertos */
+        FilaAbiertos: {
+            /** Cantidad */
+            cantidad: number;
+            /** Etapa */
+            etapa: string;
+            /** Mes */
+            mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
+        };
+        /** FilaCajaMes */
+        FilaCajaMes: {
+            /** Caja */
+            caja: number;
+            /** Mes */
+            mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
+        };
+        /** FilaCajaPeriodo */
+        FilaCajaPeriodo: {
+            /** Monto */
+            monto: number;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
+            /** Periodo */
+            periodo: string;
+            /** Tipo */
+            tipo: string;
+        };
+        /** FilaCuponesMedico */
+        FilaCuponesMedico: {
+            /** Cantidad */
+            cantidad: number;
+            /** Medico */
+            medico: string;
+            /** Monto */
+            monto: number;
+        };
+        /** FilaDerivacion */
+        FilaDerivacion: {
+            /** Estudios */
+            estudios: number;
+            /** Etiqueta */
+            etiqueta: string;
+        };
+        /** FilaDeudaOS */
+        FilaDeudaOS: {
+            /** Monto */
+            monto: number;
+            /** Obra Social */
+            obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
+            /** Orden Tramo */
+            orden_tramo: number;
+            /** Tramo */
+            tramo: string;
+        };
+        /** FilaDiasEstado */
+        FilaDiasEstado: {
+            /** Clave */
+            clave: string;
+            /** Es Externo */
+            es_externo: boolean;
+            /** Etiqueta */
+            etiqueta: string;
+            /** Mediana */
+            mediana: number;
+            /** N */
+            n: number;
+            /** Orden */
+            orden: number;
+            /** P90 */
+            p90: number;
+            /** Responsable */
+            responsable: string;
+        };
+        /** FilaEstancado */
+        FilaEstancado: {
+            /** Codigo Estudio */
+            codigo_estudio: string;
+            /** Dias */
+            dias: number;
+            /** Estado */
+            estado: string;
+            /** Obra Social */
+            obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
+            /** Patologia */
+            patologia: string;
+            /** Responsable */
+            responsable: string;
+        };
+        /** FilaInasistencias */
+        FilaInasistencias: {
+            /** Centro */
+            centro: string;
+            /** Inasistencias */
+            inasistencias: number;
+        };
+        /** FilaIngresos */
+        FilaIngresos: {
+            /** Finalizados */
+            finalizados: number;
+            /** Ingresados */
+            ingresados: number;
+            /** Mes */
+            mes: string;
+            /**
+             * Parcial
+             * @default false
+             */
+            parcial: boolean;
+        };
+        /** FilaInternoExterno */
+        FilaInternoExterno: {
+            /** Dias Externos */
+            dias_externos: number;
+            /** Dias Internos */
+            dias_internos: number;
+            /** Trimestre */
+            trimestre: string;
+        };
+        /** FilaMapa */
+        FilaMapa: {
+            /** Centro */
+            centro: string;
+            /** Estudios */
+            estudios: number;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Provincia */
+            provincia: string;
+            /** Reextracciones */
+            reextracciones: number;
+            /** Tasa */
+            tasa: number | null;
+        };
+        /** FilaPositividad */
+        FilaPositividad: {
+            /** Etiqueta */
+            etiqueta: string;
+            /** Finalizados */
+            finalizados: number;
+            /** Positivos */
+            positivos: number;
+            /** Tasa */
+            tasa: number | null;
+        };
+        /** FilaRechazoOS */
+        FilaRechazoOS: {
+            /** Estudios */
+            estudios: number;
+            /** Obra Social */
+            obra_social: string;
+            /** Obra Social Completo */
+            obra_social_completo: string;
+            /** Reautorizados */
+            reautorizados: number;
+            /** Rechazados */
+            rechazados: number;
+            /** Tasa */
+            tasa: number | null;
+        };
+        /** FilaReextraccion */
+        FilaReextraccion: {
+            /** Clave */
+            clave: string;
+            /** Estudios */
+            estudios: number;
+            /** Etiqueta */
+            etiqueta: string;
+            /** Reextracciones */
+            reextracciones: number;
+            /** Tasa */
+            tasa: number | null;
+        };
+        /** FilaSospecha */
+        FilaSospecha: {
+            /** Finalizados */
+            finalizados: number;
+            /** Positivos */
+            positivos: number;
+            /** Tasa */
+            tasa: number | null;
+            /** Tipo Sospecha */
+            tipo_sospecha: string;
+        };
+        /** FilasTabla */
+        FilasTabla: {
+            /** Filas */
+            filas: number;
+            /** Tabla */
+            tabla: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "hecho" | "dimension";
+        };
         /** GenEstudio */
         GenEstudio: {
             /** Origen */
@@ -2474,6 +2813,19 @@ export interface components {
             /** Cotizacion Token */
             cotizacion_token?: string | null;
         };
+        /** Kpi */
+        Kpi: {
+            /** Contexto */
+            contexto?: string | null;
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+            /** Unidad */
+            unidad: string;
+            /** Valor */
+            valor: number | string | null;
+        };
         /**
          * LadoFamiliar
          * @description Rama de abuelos, tíos y primos (la API de familiograma usa códigos distintos para cada lado).
@@ -2558,6 +2910,19 @@ export interface components {
             matricula: string;
             /** Nombre Completo */
             nombre_completo: string;
+        };
+        /** Meta */
+        Meta: {
+            /** Corte */
+            corte: string | null;
+            /** Filtros */
+            filtros: {
+                [key: string]: number | string | null;
+            };
+            /** Nivel */
+            nivel?: string | {
+                [key: string]: string;
+            } | null;
         };
         /**
          * MiembroFamilia
@@ -2659,6 +3024,26 @@ export interface components {
             id: number;
             /** Nombre */
             nombre: string;
+        };
+        /** OpcionObraSocial */
+        OpcionObraSocial: {
+            /** Etiqueta */
+            etiqueta: string;
+            /** Key */
+            key: number;
+            /** Obra Social Completo */
+            obra_social_completo: string;
+            /** Tipo */
+            tipo: string;
+        };
+        /** OpcionPatologia */
+        OpcionPatologia: {
+            /** Etiqueta */
+            etiqueta: string;
+            /** Grupo */
+            grupo: string;
+            /** Key */
+            key: number;
         };
         /** OrdenDelDiaSalida */
         OrdenDelDiaSalida: {
@@ -3017,6 +3402,69 @@ export interface components {
             /** Total Perdidas Usd */
             total_perdidas_usd: string;
         };
+        /** RespuestaCuellos */
+        RespuestaCuellos: {
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            meta: components["schemas"]["Meta"];
+            series: components["schemas"]["SeriesCuellos"];
+        };
+        /** RespuestaDiagnostico */
+        RespuestaDiagnostico: {
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            meta: components["schemas"]["Meta"];
+            series: components["schemas"]["SeriesDiagnostico"];
+        };
+        /** RespuestaEtl */
+        RespuestaEtl: {
+            /**
+             * Corte
+             * Format: date
+             */
+            corte: string;
+            /** Duracion S */
+            duracion_s: number | null;
+            /**
+             * Ejecutado
+             * Format: date-time
+             */
+            ejecutado: string;
+            /** Tablas */
+            tablas: components["schemas"]["FilasTabla"][];
+            /** Validaciones */
+            validaciones: components["schemas"]["ValidacionEtl"][];
+        };
+        /** RespuestaFiltros */
+        RespuestaFiltros: {
+            /** Anios */
+            anios: number[];
+            /** Obras Sociales */
+            obras_sociales: components["schemas"]["OpcionObraSocial"][];
+            /** Patologias */
+            patologias: components["schemas"]["OpcionPatologia"][];
+        };
+        /** RespuestaLogistica */
+        RespuestaLogistica: {
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            meta: components["schemas"]["Meta"];
+            series: components["schemas"]["SeriesLogistica"];
+        };
+        /** RespuestaPlata */
+        RespuestaPlata: {
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            meta: components["schemas"]["Meta"];
+            series: components["schemas"]["SeriesPlata"];
+        };
+        /** RespuestaPulso */
+        RespuestaPulso: {
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            meta: components["schemas"]["Meta"];
+            series: components["schemas"]["SeriesPulso"];
+        };
         /** ResultadoEntrada */
         ResultadoEntrada: {
             /** Aceptar Discrepancias */
@@ -3065,6 +3513,53 @@ export interface components {
          * @enum {string}
          */
         RolUsuario: "MEDICO_TRATANTE" | "PACIENTE" | "ADMINISTRATIVO" | "BIOINFORMATICO" | "GERENTE_MEDICO" | "TRANSPORTISTA";
+        /** SeriesCuellos */
+        SeriesCuellos: {
+            /** Abiertos Por Mes */
+            abiertos_por_mes: components["schemas"]["FilaAbiertos"][];
+            /** Dias Por Estado */
+            dias_por_estado: components["schemas"]["FilaDiasEstado"][];
+            /** Estancados */
+            estancados: components["schemas"]["FilaEstancado"][];
+        };
+        /** SeriesDiagnostico */
+        SeriesDiagnostico: {
+            /** Derivaciones */
+            derivaciones: components["schemas"]["FilaDerivacion"][];
+            /** Por Sospecha */
+            por_sospecha: components["schemas"]["FilaSospecha"][];
+            /** Positividad */
+            positividad: components["schemas"]["FilaPositividad"][];
+        };
+        /** SeriesLogistica */
+        SeriesLogistica: {
+            /** Inasistencias Por Centro */
+            inasistencias_por_centro: components["schemas"]["FilaInasistencias"][];
+            /** Mapa */
+            mapa: components["schemas"]["FilaMapa"][];
+            /** Reextracciones */
+            reextracciones: components["schemas"]["FilaReextraccion"][];
+        };
+        /** SeriesPlata */
+        SeriesPlata: {
+            /** Caja */
+            caja: components["schemas"]["FilaCajaPeriodo"][];
+            /** Cupones Por Medico */
+            cupones_por_medico: components["schemas"]["FilaCuponesMedico"][];
+            /** Deuda Por Os */
+            deuda_por_os: components["schemas"]["FilaDeudaOS"][];
+            /** Rechazo Por Os */
+            rechazo_por_os: components["schemas"]["FilaRechazoOS"][];
+        };
+        /** SeriesPulso */
+        SeriesPulso: {
+            /** Caja Mensual */
+            caja_mensual: components["schemas"]["FilaCajaMes"][];
+            /** Ingresos Finalizados */
+            ingresos_finalizados: components["schemas"]["FilaIngresos"][];
+            /** Interno Externo */
+            interno_externo: components["schemas"]["FilaInternoExterno"][];
+        };
         /** Slot */
         Slot: {
             /**
@@ -3155,6 +3650,15 @@ export interface components {
             /** Nombre */
             nombre: string;
             rol: components["schemas"]["RolUsuario"];
+        };
+        /** ValidacionEtl */
+        ValidacionEtl: {
+            /** Descripcion */
+            descripcion: string;
+            /** Nro */
+            nro: number;
+            /** Ok */
+            ok: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -4044,6 +4548,364 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cuellos_api_bi_cuellos_get: {
+        parameters: {
+            query?: {
+                nivel?: "etapa" | "estado";
+                etapa?: string | null;
+                anio?: number | null;
+                patologia_key?: number | null;
+                obra_social_key?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaCuellos"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    diagnostico_api_bi_diagnostico_get: {
+        parameters: {
+            query?: {
+                nivel_patologia?: "grupo" | "patologia";
+                nivel_medico?: "especialidad" | "medico";
+                anio?: number | null;
+                patologia_key?: number | null;
+                obra_social_key?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDiagnostico"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    etl_api_bi_etl_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaEtl"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    filtros_api_bi_filtros_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaFiltros"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logistica_api_bi_logistica_get: {
+        parameters: {
+            query?: {
+                nivel?: "provincia" | "centro";
+                provincia?: string | null;
+                anio?: number | null;
+                patologia_key?: number | null;
+                obra_social_key?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaLogistica"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    plata_api_bi_plata_get: {
+        parameters: {
+            query?: {
+                nivel?: "anio" | "trimestre" | "mes";
+                anio_padre?: number | null;
+                trimestre_padre?: number | null;
+                anio?: number | null;
+                patologia_key?: number | null;
+                obra_social_key?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPlata"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    pulso_api_bi_pulso_get: {
+        parameters: {
+            query?: {
+                anio?: number | null;
+                patologia_key?: number | null;
+                obra_social_key?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPulso"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

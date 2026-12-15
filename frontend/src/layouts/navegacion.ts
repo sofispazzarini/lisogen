@@ -91,6 +91,7 @@ export const GRUPOS: Record<Rol, GrupoNav[]> = {
       ],
     },
     { nombre: 'Beneficios', items: [{ texto: 'Cupones', ruta: '/gerente/cupones', escenarios: 'E32, E33' }] },
+    { nombre: 'Estadísticas', items: [{ texto: 'Tablero', ruta: '/bi', escenarios: 'BI' }] },
   ],
 }
 
