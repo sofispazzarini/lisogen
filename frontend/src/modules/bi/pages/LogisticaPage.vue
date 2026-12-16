@@ -48,7 +48,7 @@ const lecturaInasistencias = computed(() => {
   const top = inasistencias.value[0]
   const perdida = kpi('perdida_inasistencias')?.valor
   return top
-    ? `${top.centro} acumula ${entero(top.inasistencias)} inasistencias. Perder el pago por 5 ausencias costó ${usd(typeof perdida === 'number' ? perdida : null)}.`
+    ? `${top.centro} pierde el ${pct(top.tasa)} de sus turnos (${entero(top.inasistencias)} de ${entero(top.turnos)}). Perder el pago por 5 ausencias costó ${usd(typeof perdida === 'number' ? perdida : null)}.`
     : null
 })
 </script>
@@ -87,8 +87,11 @@ const lecturaInasistencias = computed(() => {
         <GraficoBarras
           :filas="inasistencias"
           :etiqueta="(d) => d.centro.replace('Centro de Extracción ', '')"
-          :series="[{ clave: 'inasistencias', nombre: 'Inasistencias', color: INTERNO }]"
-          :formato="entero"
+          :series="[{ clave: 'tasa', nombre: 'Inasistencia', color: INTERNO }]"
+          :extras="[
+            { clave: 'inasistencias', nombre: 'Turnos perdidos', valor: (d) => `${entero(d.inasistencias)} de ${entero(d.turnos)}` },
+          ]"
+          :formato="pct"
           horizontal
         />
       </GraficoCard>

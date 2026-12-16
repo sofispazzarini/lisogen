@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bi/diagnostico/estudios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estudios Positividad
+         * @description Drill-down de Positividad: Estudios finalizados del grupo o la patología `valor` (hasta 500).
+         */
+        get: operations["estudios_positividad_api_bi_diagnostico_estudios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bi/filtros": {
         parameters: {
             query?: never;
@@ -2492,6 +2512,10 @@ export interface components {
             estudios: number;
             /** Etiqueta */
             etiqueta: string;
+            /** Pct */
+            pct: number | null;
+            /** Total */
+            total: number;
         };
         /** FilaDeudaOS */
         FilaDeudaOS: {
@@ -2542,12 +2566,33 @@ export interface components {
             /** Responsable */
             responsable: string;
         };
+        /** FilaEstudioPositividad */
+        FilaEstudioPositividad: {
+            /** Codigo Estudio */
+            codigo_estudio: string;
+            /** Fecha Resultado */
+            fecha_resultado: string | null;
+            /** Medico */
+            medico: string;
+            /** Obra Social */
+            obra_social: string;
+            /** Patologia */
+            patologia: string;
+            /** Positivo */
+            positivo: boolean;
+            /** Tiene Vus */
+            tiene_vus: boolean;
+        };
         /** FilaInasistencias */
         FilaInasistencias: {
             /** Centro */
             centro: string;
             /** Inasistencias */
             inasistencias: number;
+            /** Tasa */
+            tasa: number | null;
+            /** Turnos */
+            turnos: number;
         };
         /** FilaIngresos */
         FilaIngresos: {
@@ -2885,7 +2930,7 @@ export interface components {
             corte: string | null;
             /** Filtros */
             filtros: {
-                [key: string]: number | string | null;
+                [key: string]: number | string | number[] | string[] | null;
             };
             /** Nivel */
             nivel?: string | {
@@ -2992,6 +3037,13 @@ export interface components {
             id: number;
             /** Nombre */
             nombre: string;
+        };
+        /** OpcionMes */
+        OpcionMes: {
+            /** Etiqueta */
+            etiqueta: string;
+            /** Key */
+            key: number;
         };
         /** OpcionObraSocial */
         OpcionObraSocial: {
@@ -3384,10 +3436,20 @@ export interface components {
             meta: components["schemas"]["Meta"];
             series: components["schemas"]["SeriesDiagnostico"];
         };
+        /** RespuestaEstudiosPositividad */
+        RespuestaEstudiosPositividad: {
+            /** Estudios */
+            estudios: components["schemas"]["FilaEstudioPositividad"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** RespuestaFiltros */
         RespuestaFiltros: {
             /** Anios */
             anios: number[];
+            /** Grupos */
+            grupos: string[];
+            /** Meses */
+            meses: components["schemas"]["OpcionMes"][];
             /** Obras Sociales */
             obras_sociales: components["schemas"]["OpcionObraSocial"][];
             /** Patologias */
@@ -4502,9 +4564,11 @@ export interface operations {
             query?: {
                 nivel?: "etapa" | "estado";
                 etapa?: string | null;
-                anio?: number | null;
-                patologia_key?: number | null;
-                obra_social_key?: number | null;
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -4555,9 +4619,11 @@ export interface operations {
             query?: {
                 nivel_patologia?: "grupo" | "patologia";
                 nivel_medico?: "especialidad" | "medico";
-                anio?: number | null;
-                patologia_key?: number | null;
-                obra_social_key?: number | null;
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -4572,6 +4638,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RespuestaDiagnostico"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    estudios_positividad_api_bi_diagnostico_estudios_get: {
+        parameters: {
+            query: {
+                valor: string;
+                nivel_patologia?: "grupo" | "patologia";
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaEstudiosPositividad"];
                 };
             };
             /** @description Forbidden */
@@ -4655,9 +4776,11 @@ export interface operations {
             query?: {
                 nivel?: "provincia" | "centro";
                 provincia?: string | null;
-                anio?: number | null;
-                patologia_key?: number | null;
-                obra_social_key?: number | null;
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -4709,9 +4832,11 @@ export interface operations {
                 nivel?: "anio" | "trimestre" | "mes";
                 anio_padre?: number | null;
                 trimestre_padre?: number | null;
-                anio?: number | null;
-                patologia_key?: number | null;
-                obra_social_key?: number | null;
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -4760,9 +4885,11 @@ export interface operations {
     pulso_api_bi_pulso_get: {
         parameters: {
             query?: {
-                anio?: number | null;
-                patologia_key?: number | null;
-                obra_social_key?: number | null;
+                anio?: number[] | null;
+                mes?: number[] | null;
+                grupo?: string[] | null;
+                patologia_key?: number[] | null;
+                obra_social_key?: number[] | null;
             };
             header?: never;
             path?: never;

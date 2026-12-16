@@ -6,7 +6,7 @@ import { biApi } from '../api'
 import { dwCaido, tipoError } from './useBi'
 import type { FiltrosComunes, RespuestaFiltros } from '../tipos'
 
-export const COMUNES = ['anio', 'patologia_key', 'obra_social_key'] as const
+export const COMUNES = ['anio', 'mes', 'grupo', 'patologia_key', 'obra_social_key'] as const
 
 const opciones = shallowRef<RespuestaFiltros | null>(null)
 let pedido: Promise<void> | null = null
@@ -43,19 +43,37 @@ export function useFiltros() {
     return v !== undefined && (permitidos as readonly string[]).includes(v) ? (v as T) : porDefecto
   }
 
+  /** Todos los valores de un filtro repetible (`?anio=2025&anio=2026`), sin vacíos ni repetidos. */
+  function textos(clave: string): string[] {
+    const v = route.query[clave]
+    const lista = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && x !== '')
+    return [...new Set(lista)]
+  }
+  function numeros(clave: string): number[] {
+    return textos(clave)
+      .map(Number)
+      .filter((n) => Number.isInteger(n))
+  }
+  const lista = <T>(v: T[]): T[] | undefined => (v.length ? v : undefined)
+
   const comunes = computed<FiltrosComunes>(() => ({
-    anio: numero('anio'),
-    patologia_key: numero('patologia_key'),
-    obra_social_key: numero('obra_social_key'),
+    anio: lista(numeros('anio')),
+    mes: lista(numeros('mes')),
+    grupo: lista(textos('grupo')),
+    patologia_key: lista(numeros('patologia_key')),
+    obra_social_key: lista(numeros('obra_social_key')),
   }))
 
   const hayFiltros = computed(() => COMUNES.some((k) => route.query[k] !== undefined))
 
   /** Cambia parámetros de la query (undefined o null los quita) con push: Atrás deshace el cambio. */
-  function poner(cambios: Record<string, string | number | null | undefined>): void {
+  function poner(cambios: Record<string, string | number | (string | number)[] | null | undefined>): void {
     const query: LocationQuery = { ...route.query }
     for (const [k, v] of Object.entries(cambios)) {
-      if (v === null || v === undefined || v === '') delete query[k]
+      if (Array.isArray(v)) {
+        if (v.length) query[k] = v.map(String)
+        else delete query[k]
+      } else if (v === null || v === undefined || v === '') delete query[k]
       else query[k] = String(v)
     }
     void router.push({ query })
@@ -82,5 +100,5 @@ export function useFiltros() {
     await pedido
   }
 
-  return { comunes, hayFiltros, numero, texto, opcion, poner, limpiar, opciones, cargarOpciones }
+  return { comunes, hayFiltros, numero, texto, textos, opcion, poner, limpiar, opciones, cargarOpciones }
 }

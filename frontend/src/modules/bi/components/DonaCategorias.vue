@@ -15,9 +15,16 @@ const props = withDefaults(
     detalle: (d: T) => string
     unidad: string // "positivos", "rechazados"
     colores?: readonly string[]
+    /** Texto grande del centro y su rótulo (p. ej. la tasa global); por defecto, el total de `unidad`. */
+    centro?: { valor: string; rotulo: string }
+    /** Valor de cada categoría en la leyenda (p. ej. su tasa); por defecto, "N <unidad>". */
+    principal?: (d: T) => string
+    /** Cada categoría se puede tocar (drill-down): emite `seleccionar`. */
+    clicable?: boolean
   }>(),
-  { etiquetaCompleta: undefined, colores: () => CATEGORIAS },
+  { etiquetaCompleta: undefined, colores: () => CATEGORIAS, centro: undefined, principal: undefined, clicable: false },
 )
+const emit = defineEmits<{ seleccionar: [fila: T] }>()
 
 const R = 15.9155 // circunferencia ≈ 100 en un viewBox de 42
 
@@ -61,6 +68,7 @@ const aria = computed(
         <circle
           v-for="(p, i) in porciones.lista.filter((x) => x.valor > 0)"
           :key="i"
+          :class="clicable && 'cursor-pointer hover:opacity-80'"
           cx="21"
           cy="21"
           :r="R"
@@ -71,30 +79,42 @@ const aria = computed(
           :stroke-dasharray="p.dash"
           :stroke-dashoffset="p.offset"
           data-porcion
+          @click="clicable && emit('seleccionar', p.fila)"
         >
           <title>{{ linea(p.fila, p.valor) }}</title>
         </circle>
       </g>
       <template v-if="porciones.total > 0">
-        <text x="21" y="19.5" text-anchor="middle" dominant-baseline="central" class="fill-foreground text-[7px] font-semibold tabular-nums">
-          {{ entero(porciones.total) }}
+        <text x="21" y="19.5" text-anchor="middle" dominant-baseline="central" :class="['fill-foreground font-semibold tabular-nums', centro ? 'text-[5.5px]' : 'text-[7px]']">
+          {{ centro ? centro.valor : entero(porciones.total) }}
         </text>
-        <text x="21" y="25.5" text-anchor="middle" dominant-baseline="central" class="fill-muted-foreground text-[3px]">{{ unidad }}</text>
+        <text x="21" y="25.5" text-anchor="middle" dominant-baseline="central" class="fill-muted-foreground text-[3px]">{{ centro ? centro.rotulo : unidad }}</text>
       </template>
       <text v-else x="21" y="21" text-anchor="middle" dominant-baseline="central" class="fill-muted-foreground text-[3.2px]">
         Sin {{ unidad }}
       </text>
     </svg>
     <ul class="m-0 grid list-none gap-2.5 p-0 text-sm">
-      <li v-for="(p, i) in porciones.lista" :key="i" class="flex items-start gap-2" :title="nombre(p.fila)" data-leyenda-dona>
-        <span class="mt-1.5 size-2.5 shrink-0 rounded-full" :style="{ background: p.color }" aria-hidden="true" />
-        <span class="grid">
-          <span>
-            <span class="font-medium">{{ etiqueta(p.fila) }}</span>
-            <span class="tabular-nums"> · {{ entero(p.valor) }} {{ unidad }}</span>
+      <li v-for="(p, i) in porciones.lista" :key="i" :title="nombre(p.fila)" data-leyenda-dona>
+        <component
+          :is="clicable ? 'button' : 'div'"
+          :type="clicable ? 'button' : undefined"
+          :class="[
+            'flex w-full items-start gap-2 text-left',
+            clicable && 'hover:bg-muted -mx-1.5 cursor-pointer rounded-md px-1.5 py-1 transition-colors',
+          ]"
+          :aria-label="clicable ? `Ver los estudios de ${nombre(p.fila)}` : undefined"
+          @click="clicable && emit('seleccionar', p.fila)"
+        >
+          <span class="mt-1.5 size-2.5 shrink-0 rounded-full" :style="{ background: p.color }" aria-hidden="true" />
+          <span class="grid">
+            <span>
+              <span class="font-medium" :class="clicable && 'underline decoration-dotted underline-offset-4'">{{ etiqueta(p.fila) }}</span>
+              <span class="tabular-nums"> · {{ principal ? principal(p.fila) : `${entero(p.valor)} ${unidad}` }}</span>
+            </span>
+            <span class="text-muted-foreground text-xs tabular-nums">{{ detalle(p.fila) }}</span>
           </span>
-          <span class="text-muted-foreground text-xs tabular-nums">{{ detalle(p.fila) }}</span>
-        </span>
+        </component>
       </li>
     </ul>
   </div>

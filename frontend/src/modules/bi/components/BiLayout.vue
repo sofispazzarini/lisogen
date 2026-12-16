@@ -31,7 +31,7 @@ function ir(nombre: string | number): void {
 <template>
   <TooltipProvider>
     <div class="bi-raiz text-foreground grid gap-6">
-      <header class="flex flex-wrap items-end justify-between gap-4">
+      <header class="grid gap-3">
         <div class="grid gap-1">
           <p class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Tablero del Gerente Médico</p>
           <p class="text-muted-foreground text-sm" data-corte>

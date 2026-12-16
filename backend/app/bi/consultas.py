@@ -6,7 +6,7 @@ diccionarios fijos a partir de un Literal ya validado); todo valor que viene del
 enlazado. Por eso los `noqa: S608`."""
 
 import calendar
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -26,11 +26,12 @@ NivelLogistica = Literal["provincia", "centro"]
 NivelPatologia = Literal["grupo", "patologia"]
 NivelMedico = Literal["especialidad", "medico"]
 
-# Año que filtra cada hecho (alias fijos de las consultas de abajo).
-ANIO_ALTA = "f.fecha_alta_key / 10000"
-ANIO_FIN = "f.fecha_fin_key / 10000"
-ANIO_PASO = "p.fecha_entrada_key / 10000"
-ANIO_MOV = "m.fecha_key / 10000"
+# Clave de fecha (AAAAMMDD) que filtra cada hecho por año y mes (alias fijos de las consultas de abajo).
+FECHA_ALTA = "f.fecha_alta_key"
+FECHA_FIN = "f.fecha_fin_key"
+FECHA_PASO = "p.fecha_entrada_key"
+FECHA_MOV = "m.fecha_key"
+MESES_CORTOS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
 PERIODO: dict[NivelPlata, str] = {
     "anio": "d.anio::text",
@@ -47,23 +48,36 @@ NIVEL_MEDICO: dict[NivelMedico, str] = {"especialidad": "md.especialidad", "medi
 
 @dataclass(frozen=True)
 class Filtros:
-    anio: int | None = None
-    patologia_key: int | None = None
-    obra_social_key: int | None = None
+    """Cada filtro acepta varios valores (OR dentro del filtro, AND entre filtros). Vacío = sin filtrar."""
 
-    def donde(self, alias: str, anio: str | None) -> tuple[str, dict[str, Any]]:
-        """Condiciones del WHERE para el hecho `alias`; `anio` es la expresión del año (None = "hoy")."""
+    anios: tuple[int, ...] = ()
+    meses: tuple[int, ...] = ()  # mes del año (1 a 12), combinable con los años
+    grupos: tuple[str, ...] = ()
+    patologia_keys: tuple[int, ...] = ()
+    obra_social_keys: tuple[int, ...] = ()
+
+    def donde(self, alias: str, fecha: str | None) -> tuple[str, dict[str, Any]]:
+        """Condiciones del WHERE para el hecho `alias`; `fecha` es su clave AAAAMMDD (None = "hoy")."""
         condiciones = ["TRUE"]
         params: dict[str, Any] = {}
-        if self.patologia_key is not None:
-            condiciones.append(f"{alias}.patologia_key = :patologia_key")
-            params["patologia_key"] = self.patologia_key
-        if self.obra_social_key is not None:
-            condiciones.append(f"{alias}.obra_social_key = :obra_social_key")
-            params["obra_social_key"] = self.obra_social_key
-        if anio is not None and self.anio is not None:
-            condiciones.append(f"{anio} = :anio")
-            params["anio"] = self.anio
+        if self.patologia_keys:
+            condiciones.append(f"{alias}.patologia_key = ANY(:patologia_keys)")
+            params["patologia_keys"] = list(self.patologia_keys)
+        if self.grupos:
+            condiciones.append(
+                f"{alias}.patologia_key IN "  # noqa: S608
+                "(SELECT patologia_key FROM dim_patologia WHERE grupo = ANY(:grupos))"
+            )
+            params["grupos"] = list(self.grupos)
+        if self.obra_social_keys:
+            condiciones.append(f"{alias}.obra_social_key = ANY(:obra_social_keys)")
+            params["obra_social_keys"] = list(self.obra_social_keys)
+        if fecha is not None and self.anios:
+            condiciones.append(f"{fecha} / 10000 = ANY(:anios)")
+            params["anios"] = list(self.anios)
+        if fecha is not None and self.meses:
+            condiciones.append(f"({fecha} / 100) % 100 = ANY(:meses)")
+            params["meses"] = list(self.meses)
         return " AND ".join(condiciones), params
 
 
@@ -93,7 +107,15 @@ async def corte(conn: AsyncConnection) -> date | None:
 
 
 def meta(fecha_corte: date | None, f: Filtros, nivel: Any = None, **extra: Any) -> Meta:
-    return Meta(corte=fecha_corte, filtros={**asdict(f), **extra}, nivel=nivel)
+    # Con los nombres de los parámetros de la query (listas: cada filtro puede tener varios valores).
+    filtros = {
+        "anio": list(f.anios),
+        "mes": list(f.meses),
+        "grupo": list(f.grupos),
+        "patologia_key": list(f.patologia_keys),
+        "obra_social_key": list(f.obra_social_keys),
+    }
+    return Meta(corte=fecha_corte, filtros={**filtros, **extra}, nivel=nivel)
 
 
 def _coma(x: Any, decimales: int = 1) -> str:
@@ -116,7 +138,25 @@ def _marcar_parcial(
 
 
 def _contexto_anio(f: Filtros, base: str) -> str:
-    return f"{base} · {f.anio}" if f.anio is not None else base
+    partes = [base]
+    if f.anios:
+        partes.append(", ".join(str(a) for a in sorted(f.anios)))
+    if f.meses:
+        partes.append(", ".join(MESES_CORTOS[m - 1] for m in sorted(f.meses)))
+    return " · ".join(partes)
+
+
+def _kpi_pct(id: str, titulo: str, parte: Any, total: Any, de_que: str) -> Kpi:
+    """KPI de conteo mostrado como porcentaje: valor = parte / total, contexto = "N de M <de_que>"."""
+    parte, total = int(parte or 0), int(total or 0)
+    valor = round(100.0 * parte / total, 1) if total else None
+    return Kpi(
+        id=id,
+        titulo=titulo,
+        valor=valor,
+        unidad="%",
+        contexto=f"{f'{parte:,}'.replace(',', '.')} de {f'{total:,}'.replace(',', '.')} {de_que}",
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -131,8 +171,13 @@ async def filtros(conn: AsyncConnection) -> dict[str, Any]:
         "UNION SELECT fecha_key / 10000 FROM fact_movimiento_financiero WHERE fecha_key > 0 ORDER BY 1",
         {},
     )
+    grupos = await _filas(
+        conn, "SELECT DISTINCT grupo FROM dim_patologia WHERE patologia_key <> 0 ORDER BY grupo", {}
+    )
     return {
         "anios": [a["anio"] for a in anios],
+        "meses": [{"key": i + 1, "etiqueta": m} for i, m in enumerate(MESES_CORTOS)],
+        "grupos": [g["grupo"] for g in grupos],
         "patologias": await _filas(
             conn,
             "SELECT patologia_key AS key, patologia AS etiqueta, grupo FROM dim_patologia "
@@ -156,15 +201,17 @@ async def filtros(conn: AsyncConnection) -> dict[str, Any]:
 
 async def pulso(conn: AsyncConnection, f: Filtros, fecha_corte: date | None) -> tuple[list[Kpi], dict]:
     hoy, p_hoy = f.donde("f", None)
-    fin, p_fin = f.donde("f", ANIO_FIN)
-    alta, p_alta = f.donde("f", ANIO_ALTA)
-    mov, p_mov = f.donde("m", ANIO_MOV)
+    fin, p_fin = f.donde("f", FECHA_FIN)
+    alta, p_alta = f.donde("f", FECHA_ALTA)
+    mov, p_mov = f.donde("m", FECHA_MOV)
     mes_corte = fecha_corte.year * 100 + fecha_corte.month if fecha_corte else 0
 
-    en_curso = await conn.scalar(
-        text(f"SELECT coalesce(sum(en_curso), 0) FROM fact_estudio f WHERE {hoy}"),  # noqa: S608
+    hoy_tot = await _fila(
+        conn,
+        f"SELECT coalesce(sum(f.en_curso), 0) AS en_curso, count(*) AS total FROM fact_estudio f WHERE {hoy}",  # noqa: S608
         p_hoy,
     )
+    en_curso = hoy_tot.get("en_curso")
     fin_mes = await conn.scalar(
         text(
             f"SELECT count(*) FROM fact_estudio f WHERE f.finalizado = 1 "  # noqa: S608
@@ -180,19 +227,13 @@ async def pulso(conn: AsyncConnection, f: Filtros, fecha_corte: date | None) -> 
         p_fin,
     )
     kpis = [
-        Kpi(
-            id="en_curso",
-            titulo="Estudios en curso",
-            valor=int(en_curso or 0),
-            unidad="estudios",
-            contexto="hoy",
-        ),
-        Kpi(
-            id="finalizados_mes",
-            titulo="Finalizados en el mes",
-            valor=int(fin_mes or 0),
-            unidad="estudios",
-            contexto=f"mes del corte: {fecha_corte:%Y-%m}" if fecha_corte else None,
+        _kpi_pct("en_curso", "Estudios en curso", en_curso, hoy_tot.get("total"), "estudios, hoy"),
+        _kpi_pct(
+            "finalizados_mes",
+            "Finalizados en el mes",
+            fin_mes,
+            int(en_curso or 0) + int(fin_mes or 0),
+            f"activos en {fecha_corte:%m/%Y}" if fecha_corte else "activos en el mes",
         ),
         Kpi(
             id="mediana_total",
@@ -297,7 +338,7 @@ async def cuellos(
     conn: AsyncConnection, f: Filtros, fecha_corte: date | None, nivel: NivelCuellos, etapa: str | None
 ) -> tuple[list[Kpi], dict]:
     hoy, p_hoy = f.donde("p", None)
-    paso, p_paso = f.donde("p", ANIO_PASO)
+    paso, p_paso = f.donde("p", FECHA_PASO)
     sin_anio, p_sin_anio = f.donde("p", None)
 
     estancados = await conn.scalar(
@@ -305,6 +346,11 @@ async def cuellos(
             f"SELECT count(DISTINCT p.codigo_estudio) FROM fact_paso_estado p WHERE p.estancado = 1 AND {hoy}"  # noqa: S608
         ),
         p_hoy,
+    )
+    hoy_f, p_hoy_f = f.donde("f", None)
+    en_curso = await conn.scalar(
+        text(f"SELECT coalesce(sum(f.en_curso), 0) FROM fact_estudio f WHERE {hoy_f}"),  # noqa: S608
+        p_hoy_f,
     )
     mas_lento = await _fila(
         conn,
@@ -319,13 +365,7 @@ async def cuellos(
         p_paso,
     )
     kpis = [
-        Kpi(
-            id="estancados_hoy",
-            titulo="Estudios estancados",
-            valor=int(estancados or 0),
-            unidad="estudios",
-            contexto="hoy",
-        ),
+        _kpi_pct("estancados_hoy", "Estudios estancados", estancados, en_curso, "en curso, hoy"),
         Kpi(
             id="estado_mas_lento",
             titulo="Estado más lento",
@@ -346,7 +386,9 @@ async def cuellos(
     if etapa is not None:
         donde_etapa += " AND e.etapa = :etapa"
         p_etapa["etapa"] = etapa
-    meses_anio = " AND d.anio = :anio" if f.anio is not None else ""
+    meses_anio = (" AND d.anio = ANY(:anios)" if f.anios else "") + (
+        " AND d.mes_numero = ANY(:meses)" if f.meses else ""
+    )
     series = {
         "dias_por_estado": await _filas(conn, _dias_por_estado(nivel, donde_etapa), p_etapa),
         # Pasos abiertos al último día de cada mes (el mes del corte, al día del corte).
@@ -373,7 +415,8 @@ async def cuellos(
             """,  # noqa: S608
                 {
                     **p_sin_anio,
-                    **({"anio": f.anio} if f.anio is not None else {}),
+                    **({"anios": list(f.anios)} if f.anios else {}),
+                    **({"meses": list(f.meses)} if f.meses else {}),
                     "corte_key": int(f"{fecha_corte:%Y%m%d}") if fecha_corte else 0,
                 },
             ),
@@ -412,8 +455,8 @@ async def plata(
     fecha_corte: date | None = None,
 ) -> tuple[list[Kpi], dict]:
     hoy, p_hoy = f.donde("f", None)
-    alta, p_alta = f.donde("f", ANIO_ALTA)
-    mov, p_mov = f.donde("m", ANIO_MOV)
+    alta, p_alta = f.donde("f", FECHA_ALTA)
+    mov, p_mov = f.donde("m", FECHA_MOV)
     ingresos = (
         "FROM fact_movimiento_financiero m JOIN dim_tipo_movimiento t USING (tipo_mov_key) "
         "JOIN dim_fecha d ON d.fecha_key = m.fecha_key WHERE t.naturaleza = 'Ingreso' AND "
@@ -524,8 +567,8 @@ async def plata(
 async def logistica(
     conn: AsyncConnection, f: Filtros, nivel: NivelLogistica, provincia: str | None
 ) -> tuple[list[Kpi], dict]:
-    alta, p_alta = f.donde("f", ANIO_ALTA)
-    mov, p_mov = f.donde("m", ANIO_MOV)
+    alta, p_alta = f.donde("f", FECHA_ALTA)
+    mov, p_mov = f.donde("m", FECHA_MOV)
     con_centro = f"f.centro_key <> 0 AND {alta}"  # sin turno no hay extracción
 
     tasa = await conn.scalar(
@@ -535,8 +578,12 @@ async def logistica(
         ),
         p_alta,
     )
-    inasistencias = await conn.scalar(
-        text(f"SELECT coalesce(sum(f.inasistencias), 0) FROM fact_estudio f WHERE {alta}"),  # noqa: S608
+    # Turnos dados = los perdidos (inasistencias) + el turno al que fue cada Estudio con Centro asignado.
+    turnos = await _fila(
+        conn,
+        "SELECT coalesce(sum(f.inasistencias), 0) AS inasistencias, "  # noqa: S608
+        "coalesce(sum(f.inasistencias), 0) + count(*) FILTER (WHERE f.centro_key <> 0) AS turnos "
+        f"FROM fact_estudio f WHERE {alta}",
         p_alta,
     )
     peor = await _fila(
@@ -566,7 +613,13 @@ async def logistica(
             unidad="%",
             contexto=_contexto_anio(f, "estudios con turno"),
         ),
-        Kpi(id="inasistencias", titulo="Inasistencias", valor=int(inasistencias or 0), unidad="turnos"),
+        _kpi_pct(
+            "inasistencias",
+            "Inasistencias",
+            turnos.get("inasistencias"),
+            turnos.get("turnos"),
+            _contexto_anio(f, "turnos dados"),
+        ),
         Kpi(
             id="centro_mas_reextracciones",
             titulo="Centro con más reextracciones",
@@ -620,10 +673,12 @@ async def logistica(
         "inasistencias_por_centro": await _filas(
             conn,
             f"""
-            SELECT c.centro, sum(f.inasistencias) AS inasistencias
+            SELECT c.centro, sum(f.inasistencias) AS inasistencias,
+                   sum(f.inasistencias) + count(*) AS turnos,
+                   round(100.0 * sum(f.inasistencias) / nullif(sum(f.inasistencias) + count(*), 0), 1) AS tasa
             FROM fact_estudio f JOIN dim_centro_extraccion c USING (centro_key)
             WHERE {donde_prov}
-            GROUP BY c.centro ORDER BY inasistencias DESC, c.centro
+            GROUP BY c.centro ORDER BY tasa DESC NULLS LAST, inasistencias DESC, c.centro
             """,  # noqa: S608
             p_prov,
         ),
@@ -639,20 +694,20 @@ async def logistica(
 async def diagnostico(
     conn: AsyncConnection, f: Filtros, nivel_patologia: NivelPatologia, nivel_medico: NivelMedico
 ) -> tuple[list[Kpi], dict]:
-    fin, p_fin = f.donde("f", ANIO_FIN)
-    alta, p_alta = f.donde("f", ANIO_ALTA)
+    fin, p_fin = f.donde("f", FECHA_FIN)
+    alta, p_alta = f.donde("f", FECHA_ALTA)
 
     totales = await _fila(
         conn,
         "SELECT round(100.0 * sum(f.positivo) / nullif(sum(f.finalizado), 0), 1) AS positividad, "  # noqa: S608
-        f"coalesce(sum(f.tiene_vus), 0) AS vus FROM fact_estudio f WHERE f.finalizado = 1 AND {fin}",
+        f"coalesce(sum(f.tiene_vus), 0) AS vus, count(*) AS finalizados "
+        f"FROM fact_estudio f WHERE f.finalizado = 1 AND {fin}",
         p_fin,
     )
-    familiares = await conn.scalar(
-        text(
-            "SELECT count(*) FROM fact_estudio f JOIN dim_perfil_estudio pe USING (perfil_key) "  # noqa: S608
-            f"WHERE pe.tipo_sospecha = 'Familiar' AND {alta}"
-        ),
+    ingresados = await _fila(
+        conn,
+        "SELECT count(*) FILTER (WHERE pe.tipo_sospecha = 'Familiar') AS familiares, count(*) AS total "  # noqa: S608
+        f"FROM fact_estudio f JOIN dim_perfil_estudio pe USING (perfil_key) WHERE {alta}",
         p_alta,
     )
     # Cuántas veces más positivos encuentra la sospecha familiar que la clínica (tasas sin redondear).
@@ -675,19 +730,19 @@ async def diagnostico(
             unidad="%",
             contexto=_contexto_anio(f, "finalizados"),
         ),
-        Kpi(
-            id="vus",
-            titulo="Estudios con VUS",
-            valor=int(totales.get("vus") or 0),
-            unidad="estudios",
-            contexto=_contexto_anio(f, "finalizados"),
+        _kpi_pct(
+            "vus",
+            "Estudios con VUS",
+            totales.get("vus"),
+            totales.get("finalizados"),
+            _contexto_anio(f, "finalizados"),
         ),
-        Kpi(
-            id="estudios_familiares",
-            titulo="Estudios por sospecha familiar",
-            valor=int(familiares or 0),
-            unidad="estudios",
-            contexto=_contexto_anio(f, "ingresados"),
+        _kpi_pct(
+            "estudios_familiares",
+            "Estudios por sospecha familiar",
+            ingresados.get("familiares"),
+            ingresados.get("total"),
+            _contexto_anio(f, "ingresados"),
         ),
         Kpi(
             id="razon_familiar_clinica",
@@ -724,7 +779,9 @@ async def diagnostico(
         "derivaciones": await _filas(
             conn,
             f"""
-            SELECT {NIVEL_MEDICO[nivel_medico]} AS etiqueta, count(*) AS estudios
+            SELECT {NIVEL_MEDICO[nivel_medico]} AS etiqueta, count(*) AS estudios,
+                   sum(count(*)) OVER () AS total,
+                   round(100.0 * count(*) / sum(count(*)) OVER (), 1) AS pct
             FROM fact_estudio f JOIN dim_medico md USING (medico_key)
             WHERE {alta}
             GROUP BY 1 ORDER BY 2 DESC, 1
@@ -733,3 +790,25 @@ async def diagnostico(
         ),
     }
     return kpis, series
+
+
+async def estudios_positividad(
+    conn: AsyncConnection, f: Filtros, nivel_patologia: NivelPatologia, valor: str
+) -> list[dict[str, Any]]:
+    """Drill-down de Positividad: Estudios finalizados de un grupo o patología (sin datos del Paciente)."""
+    fin, p_fin = f.donde("f", FECHA_FIN)
+    return await _filas(
+        conn,
+        f"""
+        SELECT f.codigo_estudio, pa.patologia, f.positivo = 1 AS positivo, f.tiene_vus = 1 AS tiene_vus,
+               md.medico, os.nombre_corto AS obra_social, f.fecha_resultado
+        FROM fact_estudio f
+        JOIN dim_patologia pa USING (patologia_key)
+        JOIN dim_medico md USING (medico_key)
+        JOIN dim_obra_social os USING (obra_social_key)
+        WHERE f.finalizado = 1 AND {NIVEL_PATOLOGIA[nivel_patologia]} = :valor AND {fin}
+        ORDER BY f.positivo DESC, f.codigo_estudio
+        LIMIT 500
+        """,  # noqa: S608
+        {**p_fin, "valor": valor},
+    )

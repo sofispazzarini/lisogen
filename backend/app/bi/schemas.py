@@ -11,7 +11,7 @@ Valor = int | float | str | None
 
 class Meta(BaseModel):
     corte: date | None  # fecha de corte de la última corrida del ETL (hora argentina)
-    filtros: dict[str, int | str | None]
+    filtros: dict[str, int | str | list[int] | list[str] | None]
     nivel: str | dict[str, str] | None = None
 
 
@@ -44,8 +44,15 @@ class OpcionObraSocial(BaseModel):
     tipo: str
 
 
+class OpcionMes(BaseModel):
+    key: int
+    etiqueta: str
+
+
 class RespuestaFiltros(BaseModel):
     anios: list[int]
+    meses: list[OpcionMes]
+    grupos: list[str]
     patologias: list[OpcionPatologia]
     obras_sociales: list[OpcionObraSocial]
 
@@ -191,6 +198,8 @@ class FilaReextraccion(BaseModel):
 class FilaInasistencias(BaseModel):
     centro: str
     inasistencias: int
+    turnos: int
+    tasa: float | None
 
 
 class SeriesLogistica(BaseModel):
@@ -223,6 +232,8 @@ class FilaSospecha(BaseModel):
 class FilaDerivacion(BaseModel):
     etiqueta: str
     estudios: int
+    total: int
+    pct: float | None
 
 
 class SeriesDiagnostico(BaseModel):
@@ -233,3 +244,18 @@ class SeriesDiagnostico(BaseModel):
 
 class RespuestaDiagnostico(RespuestaBase):
     series: SeriesDiagnostico
+
+
+class FilaEstudioPositividad(BaseModel):
+    codigo_estudio: str
+    patologia: str
+    positivo: bool
+    tiene_vus: bool
+    medico: str
+    obra_social: str
+    fecha_resultado: date | None
+
+
+class RespuestaEstudiosPositividad(BaseModel):
+    meta: Meta
+    estudios: list[FilaEstudioPositividad]

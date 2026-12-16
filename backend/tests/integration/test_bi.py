@@ -66,7 +66,9 @@ def _fila(filas: list[dict[str, Any]], **campos: Any) -> dict[str, Any]:
 
 async def test_filtros(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
     datos = await _get(cliente, gerente, "/api/bi/filtros")
-    assert set(datos) == {"anios", "patologias", "obras_sociales"}
+    assert set(datos) == {"anios", "meses", "grupos", "patologias", "obras_sociales"}
+    assert [m["key"] for m in datos["meses"]] == list(range(1, 13))
+    assert set(datos["grupos"]) == {p["grupo"] for p in datos["patologias"]}
     assert datos["anios"] == sorted(datos["anios"])
     assert all(p["key"] != 0 for p in datos["patologias"])
     assert all(o["key"] != 0 for o in datos["obras_sociales"])
@@ -147,7 +149,7 @@ async def test_filtro_swiss_sube_mediana_de_autorizacion(
     mediana = _fila(todos["series"]["dias_por_estado"], **clave)["mediana"]
     mediana_swiss = _fila(solo_swiss["series"]["dias_por_estado"], **clave)["mediana"]
     assert mediana_swiss > mediana
-    assert solo_swiss["meta"]["filtros"]["obra_social_key"] == swiss
+    assert solo_swiss["meta"]["filtros"]["obra_social_key"] == [swiss]
 
 
 async def test_filtro_anio_cambia_la_caja(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
@@ -177,9 +179,11 @@ async def test_cruce_con_sql_directo(cliente: httpx.AsyncClient, gerente: Usuari
         )
     )
     cuellos = await _get(cliente, gerente, "/api/bi/cuellos", nivel="estado")
-    assert _kpi(cuellos, "estancados_hoy") == await _sql(
-        "SELECT count(DISTINCT codigo_estudio) FROM fact_paso_estado WHERE estancado = 1"
-    )
+    estancados = await _sql("SELECT count(DISTINCT codigo_estudio) FROM fact_paso_estado WHERE estancado = 1")
+    en_curso = await _sql("SELECT sum(en_curso) FROM fact_estudio")
+    assert _kpi(cuellos, "estancados_hoy") == round(100.0 * estancados / en_curso, 1)
+    contexto = next(k["contexto"] for k in cuellos["kpis"] if k["id"] == "estancados_hoy")
+    assert contexto.startswith(f"{estancados} de ")
     por_pagar = _fila(cuellos["series"]["dias_por_estado"], clave="POR_PAGAR")
     for campo, q in (("mediana", 0.5), ("p90", 0.9)):
         esperado = await _sql(
@@ -252,3 +256,53 @@ async def test_razon_familiar_clinica(cliente: httpx.AsyncClient, gerente: Usuar
     # Sin finalizados en el año: el denominador es 0 y la razón no existe.
     vacio = await _get(cliente, gerente, "/api/bi/diagnostico", anio=2099)
     assert _kpi(vacio, "razon_familiar_clinica") is None
+
+
+async def test_drill_down_positividad(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    for nivel in ("grupo", "patologia"):
+        datos = await _get(cliente, gerente, "/api/bi/diagnostico", nivel_patologia=nivel)
+        fila = datos["series"]["positividad"][0]
+        drill = await _get(
+            cliente, gerente, "/api/bi/diagnostico/estudios", nivel_patologia=nivel, valor=fila["etiqueta"]
+        )
+        estudios = drill["estudios"]
+        assert len(estudios) == min(fila["finalizados"], 500)
+        assert sum(e["positivo"] for e in estudios) == fila["positivos"]
+        assert all(
+            set(e)
+            == {
+                "codigo_estudio",
+                "patologia",
+                "positivo",
+                "tiene_vus",
+                "medico",
+                "obra_social",
+                "fecha_resultado",
+            }
+            for e in estudios
+        )
+    nada = await _get(cliente, gerente, "/api/bi/diagnostico/estudios", valor="No existe")
+    assert nada["estudios"] == []
+
+
+async def test_filtros_con_varios_valores(cliente: httpx.AsyncClient, gerente: Usuario) -> None:
+    opciones = await _get(cliente, gerente, "/api/bi/filtros")
+    total = _kpi(await _get(cliente, gerente, "/api/bi/plata"), "caja")
+    # Varios años juntos = la suma de cada año.
+    anios = opciones["anios"]
+    por_anio = [_kpi(await _get(cliente, gerente, "/api/bi/plata", anio=a), "caja") for a in anios]
+    juntos = _kpi(await _get(cliente, gerente, "/api/bi/plata", anio=anios), "caja")
+    assert juntos == pytest.approx(sum(por_anio), abs=0.01 * len(anios))
+    # Los 12 meses juntos = sin filtro de mes; un solo mes, menos.
+    assert _kpi(
+        await _get(cliente, gerente, "/api/bi/plata", mes=list(range(1, 13))), "caja"
+    ) == pytest.approx(total, abs=0.01)
+    assert _kpi(await _get(cliente, gerente, "/api/bi/plata", mes=3), "caja") < total
+    # Un grupo = todas sus patologías.
+    grupo = opciones["grupos"][0]
+    keys = [p["key"] for p in opciones["patologias"] if p["grupo"] == grupo]
+    por_grupo = await _get(cliente, gerente, "/api/bi/diagnostico", grupo=grupo)
+    por_keys = await _get(cliente, gerente, "/api/bi/diagnostico", patologia_key=keys)
+    assert por_grupo["kpis"] == por_keys["kpis"]
+    assert por_grupo["series"]["positividad"] == por_keys["series"]["positividad"]
+    assert por_grupo["meta"]["filtros"]["grupo"] == [grupo]
