@@ -94,3 +94,5 @@ npm run lint && npm run typecheck && npm test && npm run build
 | `oscuro/*.png` | Las mismas pantallas con `prefers-color-scheme: dark` |
 
 Para imprimir: `docs/bi/capturas_imprimir.pdf` (A4 apaisado, las 7 capturas claras, una por página).
+
+Láminas del modelo (constelación de hechos y cada estrella): `docs/bi/LisoGen_BI_laminas.pdf`.
