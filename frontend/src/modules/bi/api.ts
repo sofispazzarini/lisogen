@@ -3,11 +3,13 @@ import { api, ok } from '@/api/cliente'
 import type {
   QueryCuellos,
   QueryDiagnostico,
+  QueryEstudiosPositividad,
   QueryLogistica,
   QueryPlata,
   QueryPulso,
   RespuestaCuellos,
   RespuestaDiagnostico,
+  RespuestaEstudiosPositividad,
   RespuestaFiltros,
   RespuestaLogistica,
   RespuestaPlata,
@@ -23,4 +25,6 @@ export const biApi = {
     ok(api.GET('/api/bi/logistica', { params: { query } })),
   diagnostico: (query: QueryDiagnostico): Promise<RespuestaDiagnostico> =>
     ok(api.GET('/api/bi/diagnostico', { params: { query } })),
+  estudiosPositividad: (query: QueryEstudiosPositividad): Promise<RespuestaEstudiosPositividad> =>
+    ok(api.GET('/api/bi/diagnostico/estudios', { params: { query } })),
 }

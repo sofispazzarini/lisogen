@@ -100,6 +100,10 @@ const lecturaDeuda = computed(() => {
     return `${usd(k.valor)} llevan más de 90 días sin cobrarse${viejas.length ? ` (${[...new Set(viejas)].join(', ')})` : ''}.`
   return 'No hay deuda de más de 90 días.'
 })
+const tasaRechazo = computed(() => {
+  const v = kpi('tasa_rechazo')?.valor
+  return typeof v === 'number' ? v : null
+})
 const lecturaRechazo = computed(() => {
   const top = rechazo.value[0]
   return top
@@ -154,9 +158,11 @@ const lecturaCupones = computed(() => {
           :valor="(d) => d.rechazados"
           :etiqueta="(d) => d.obra_social"
           :etiqueta-completa="(d) => d.obra_social_completo"
+          :principal="(d) => `${pct(d.tasa)} rechazado`"
           :detalle="(d) =>
-            `Rechaza ${pct(d.tasa)} de ${entero(d.estudios)}` +
+            `${entero(d.rechazados)} de ${entero(d.estudios)} estudios` +
             (d.reautorizados ? ` · ${entero(d.reautorizados)} reautorizado${d.reautorizados === 1 ? '' : 's'}` : '')"
+          :centro="{ valor: pct(tasaRechazo), rotulo: 'rechazo' }"
           unidad="rechazados"
         />
         <GraficoBarras

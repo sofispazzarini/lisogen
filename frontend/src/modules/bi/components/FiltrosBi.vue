@@ -1,11 +1,12 @@
 <script setup lang="ts">
+/** Filtros comunes del tablero. Cada uno acepta varios valores (se suman dentro del filtro y se cruzan entre
+ *  filtros); viven repetidos en la query string (`?anio=2025&anio=2026`). */
 import { computed, onMounted, watch } from 'vue'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { reintentos } from '../composables/useBi'
 import { useFiltros } from '../composables/useFiltros'
+import FiltroMultiple from './FiltroMultiple.vue'
 
-const TODOS = 'todos'
-const { comunes, hayFiltros, poner, limpiar, opciones, cargarOpciones } = useFiltros()
+const { textos, hayFiltros, poner, limpiar, opciones, cargarOpciones } = useFiltros()
 
 function traerOpciones(): void {
   cargarOpciones().catch(() => undefined) // si el DW no responde, BiLayout muestra el aviso
@@ -13,53 +14,69 @@ function traerOpciones(): void {
 onMounted(traerOpciones)
 watch(reintentos, traerOpciones)
 
+const grupos = computed(() => textos('grupo'))
+
 const selectores = computed(() => [
   {
     clave: 'anio',
     etiqueta: 'Año',
     todos: 'Todos los años',
-    valor: comunes.value.anio,
+    plural: 'años',
     items: (opciones.value?.anios ?? []).map((a) => ({ valor: String(a), texto: String(a) })),
+  },
+  {
+    clave: 'mes',
+    etiqueta: 'Mes',
+    todos: 'Todos los meses',
+    plural: 'meses',
+    items: (opciones.value?.meses ?? []).map((m) => ({ valor: String(m.key), texto: m.etiqueta })),
+  },
+  {
+    clave: 'grupo',
+    etiqueta: 'Grupo',
+    todos: 'Todos los grupos',
+    plural: 'grupos',
+    items: (opciones.value?.grupos ?? []).map((g) => ({ valor: g, texto: g })),
   },
   {
     clave: 'patologia_key',
     etiqueta: 'Patología',
     todos: 'Todas las patologías',
-    valor: comunes.value.patologia_key,
-    items: (opciones.value?.patologias ?? []).map((p) => ({ valor: String(p.key), texto: p.etiqueta })),
+    plural: 'patologías',
+    // Con grupos elegidos, sólo las patologías de esos grupos.
+    items: (opciones.value?.patologias ?? [])
+      .filter((p) => !grupos.value.length || grupos.value.includes(p.grupo))
+      .map((p) => ({ valor: String(p.key), texto: p.etiqueta })),
   },
   {
     clave: 'obra_social_key',
     etiqueta: 'Obra Social',
     todos: 'Todas las coberturas',
-    valor: comunes.value.obra_social_key,
+    plural: 'coberturas',
     items: (opciones.value?.obras_sociales ?? []).map((o) => ({ valor: String(o.key), texto: o.obra_social_completo })),
   },
 ])
-
-function cambiar(clave: string, v: unknown): void {
-  poner({ [clave]: v === TODOS || v === null || v === undefined ? undefined : String(v) })
-}
 </script>
 
 <template>
   <div class="flex flex-wrap items-end gap-3" role="group" aria-label="Filtros del tablero">
-    <label v-for="s in selectores" :key="s.clave" class="grid gap-1 text-xs font-medium">
-      <span class="text-muted-foreground">{{ s.etiqueta }}</span>
-      <Select :model-value="s.valor === undefined ? TODOS : String(s.valor)" @update:model-value="cambiar(s.clave, $event)">
-        <SelectTrigger class="bg-card h-9 w-56 text-sm" :data-filtro="s.clave">
-          <SelectValue :placeholder="s.todos" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem :value="TODOS">{{ s.todos }}</SelectItem>
-          <SelectItem v-for="i in s.items" :key="i.valor" :value="i.valor">{{ i.texto }}</SelectItem>
-        </SelectContent>
-      </Select>
-    </label>
+    <FiltroMultiple
+      v-for="s in selectores"
+      :key="s.clave"
+      :clave="s.clave"
+      :etiqueta="s.etiqueta"
+      :todos="s.todos"
+      :plural="s.plural"
+      :items="s.items"
+      :elegidos="textos(s.clave)"
+      @cambiar="(v) => poner({ [s.clave]: v })"
+    />
+    <!-- Siempre ocupa su lugar (invisible sin filtros): así los selectores no se corren al elegir. -->
     <button
-      v-if="hayFiltros"
       type="button"
-      class="text-primary h-9 px-2 text-sm font-medium underline-offset-4 hover:underline"
+      :class="['text-primary h-9 px-2 text-sm font-medium underline-offset-4 hover:underline', !hayFiltros && 'invisible']"
+      :aria-hidden="!hayFiltros"
+      :tabindex="hayFiltros ? 0 : -1"
       @click="limpiar"
     >
       Limpiar

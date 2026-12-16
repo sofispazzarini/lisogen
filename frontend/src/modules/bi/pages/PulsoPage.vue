@@ -23,6 +23,14 @@ const NOTAS: Record<string, string> = {
 
 const ingresos = computed(() => (series.value?.ingresos_finalizados ?? []).map((f) => ({ periodo: f.mes, ...f })))
 const internoExterno = computed(() => series.value?.interno_externo ?? [])
+/** Mismo dato en proporción: de cada 100 días de los estudios que terminaron en el trimestre, cuántos son de cada lado. */
+const internoExternoPct = computed(() =>
+  internoExterno.value.map((f) => {
+    const total = (f.dias_internos ?? 0) + (f.dias_externos ?? 0)
+    const parte = (v: number | null | undefined) => (total ? Math.round((1000 * (v ?? 0)) / total) / 10 : null)
+    return { ...f, pct_internos: parte(f.dias_internos), pct_externos: parte(f.dias_externos) }
+  }),
+)
 const caja = computed(() => series.value?.caja_mensual ?? [])
 
 const corte = computed(() => datos.value?.meta.corte)
@@ -38,7 +46,7 @@ const lecturaIngresos = computed(() => {
 const lecturaInternoExterno = computed(() => {
   const k = kpi('pct_externo')
   return typeof k?.valor === 'number'
-    ? `El ${pct(k.valor)} del tiempo de los estudios finalizados está en manos de terceros: Paciente, Obra Social, Corea y FedEx.`
+    ? `De cada 100 días que tarda un estudio, ${Math.round(k.valor)} se van esperando a terceros (el Paciente, la Obra Social, el laboratorio de Corea y FedEx) y ${100 - Math.round(k.valor)} son trabajo del propio laboratorio.`
     : null
 })
 const lecturaCaja = computed(() => {
@@ -79,20 +87,24 @@ const lecturaCaja = computed(() => {
         />
       </GraficoCard>
       <GraficoCard
-        titulo="Tiempo interno vs externo por trimestre de fin"
+        titulo="Días del laboratorio vs días de terceros, por trimestre en que terminó el estudio"
         :lectura="lecturaInternoExterno"
         :cargando="cargando"
         :error="mensajeError"
         :vacio="vacia(internoExterno)"
       >
         <GraficoBarras
-          :filas="internoExterno"
+          :filas="internoExternoPct"
           :etiqueta="(d) => periodo(d.trimestre)"
           :series="[
-            { clave: 'dias_internos', nombre: 'Interno (Laboratorio, Logística, Bioinformática)', color: INTERNO },
-            { clave: 'dias_externos', nombre: 'Externo (Paciente, Obra Social, Corea y FedEx)', color: EXTERNO },
+            { clave: 'pct_internos', nombre: 'Laboratorio (extracción, logística, bioinformática)', color: INTERNO },
+            { clave: 'pct_externos', nombre: 'Terceros (Paciente, Obra Social, Corea, FedEx)', color: EXTERNO },
           ]"
-          :formato="dias"
+          :extras="[
+            { clave: 'dias_internos', nombre: 'Días del laboratorio', valor: (d) => dias(d.dias_internos) },
+            { clave: 'dias_externos', nombre: 'Días de terceros', valor: (d) => dias(d.dias_externos) },
+          ]"
+          :formato="pct"
           apilado
         />
       </GraficoCard>

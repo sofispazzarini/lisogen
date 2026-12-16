@@ -6,6 +6,7 @@ app/bi/consultas.py; los filtros van como parámetros enlazados."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 
 from app.api.deps import requiere_rol
 from app.bi import consultas
@@ -21,6 +22,7 @@ from app.bi.db import ConexionDW
 from app.bi.schemas import (
     RespuestaCuellos,
     RespuestaDiagnostico,
+    RespuestaEstudiosPositividad,
     RespuestaFiltros,
     RespuestaLogistica,
     RespuestaPlata,
@@ -38,11 +40,20 @@ router = APIRouter(
 
 
 def _filtros(
-    anio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
-    patologia_key: Annotated[int | None, Query(ge=0)] = None,
-    obra_social_key: Annotated[int | None, Query(ge=0)] = None,
+    anio: Annotated[list[Annotated[int, Field(ge=2000, le=2100)]] | None, Query()] = None,
+    mes: Annotated[list[Annotated[int, Field(ge=1, le=12)]] | None, Query()] = None,
+    grupo: Annotated[list[Annotated[str, Field(min_length=1, max_length=60)]] | None, Query()] = None,
+    patologia_key: Annotated[list[Annotated[int, Field(ge=0)]] | None, Query()] = None,
+    obra_social_key: Annotated[list[Annotated[int, Field(ge=0)]] | None, Query()] = None,
 ) -> Filtros:
-    return Filtros(anio=anio, patologia_key=patologia_key, obra_social_key=obra_social_key)
+    """Cada filtro se puede repetir (`?anio=2025&anio=2026`): varios valores del mismo filtro suman (OR)."""
+    return Filtros(
+        anios=tuple(sorted(set(anio or []))),
+        meses=tuple(sorted(set(mes or []))),
+        grupos=tuple(sorted(set(grupo or []))),
+        patologia_keys=tuple(sorted(set(patologia_key or []))),
+        obra_social_keys=tuple(sorted(set(obra_social_key or []))),
+    )
 
 
 FiltrosComunes = Annotated[Filtros, Depends(_filtros)]
@@ -115,4 +126,19 @@ async def diagnostico(
     nivel = {"patologia": nivel_patologia, "medico": nivel_medico}
     return RespuestaDiagnostico.model_validate(
         {"meta": consultas.meta(corte, f, nivel), "kpis": kpis, "series": series}
+    )
+
+
+@router.get("/diagnostico/estudios", response_model=RespuestaEstudiosPositividad)
+async def estudios_positividad(
+    conn: ConexionDW,
+    f: FiltrosComunes,
+    valor: Annotated[str, Query(min_length=1, max_length=120)],
+    nivel_patologia: NivelPatologia = "grupo",
+) -> RespuestaEstudiosPositividad:
+    """Drill-down de Positividad: Estudios finalizados del grupo o la patología `valor` (hasta 500)."""
+    corte = await consultas.corte(conn)
+    estudios = await consultas.estudios_positividad(conn, f, nivel_patologia, valor)
+    return RespuestaEstudiosPositividad.model_validate(
+        {"meta": consultas.meta(corte, f, nivel_patologia, valor=valor), "estudios": estudios}
     )
